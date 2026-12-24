@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "project": "HyphaComms — The Living Mesh",
+  "generated_at": "2026-12-25",
+  "public_links": {
+    "showcase_page": "https://trevongit.github.io/hyphacomms-showcase/",
+    "showcase_repo": "https://github.com/Trevongit/hyphacomms-showcase"
+  },
+  "disclosures": [
+    "NIP-44 DM, private-room, and attachment encryption has not been independently security-audited.",
+    "Dated baselines measured at eb394af (14–15 Dec 2026) were not re-measured at a2a10aa or e92b27da.",
+    "Simulated counters, sample envelopes, and illustrative hashes in the interactive experience are deterministic simulations, not measured outcomes or live cryptographic proofs."
+  ],
+  "claims": [
+    {
+      "id": "ed4-signed-event-mesh",
+      "category": "live_edition_4",
+      "claim": "Multi-device signed-event mesh over a private mesh using SQLite storage, deterministic fold(), and BIP-340 signed events.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-release-scale",
+      "category": "live_edition_4",
+      "claim": "Edition 4 spans 28 Nov – 25 Dec 2026 with 190 merged PRs (+21 since Edition 3: 169 -> 190), 196 commits on main, and sprint range #172–#198.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-inbox-and-entities",
+      "category": "live_edition_4",
+      "claim": "Unread-gated Inbox landing (#193, #197), 1:1 DMs named by participant (#197), Entities and details drawer (#174–#197), and Mobile Activity Inbox (#172).",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-fold-and-health-perf",
+      "category": "live_edition_4",
+      "claim": "O(N log N) causal fold, lock-free cached /api/health, and single-flight visible_slice() coalescing (#195).",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-blob-acceleration",
+      "category": "live_edition_4",
+      "claim": "Atomic batched /api/blob chunk commits with RFC 8439 NIP-44 acceleration (#198; 250 KiB encrypted uploads < 1s).",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-writing-and-pocket-listen",
+      "category": "live_edition_4",
+      "claim": "Writing Intelligence (#165) and Pocket Listen (#148, opt-in Kokoro TTS with browser-speech fallback).",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "ed4-experiments-isolation",
+      "category": "live_edition_4",
+      "claim": "Sync-isolated optional modules in app/experiments.py (EXPERIMENTS_VERSION = 1): room_checkpoints, threads, room_libraries, references, and pocket_listen.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4)",
+      "commit_or_edition": "Edition 4 (e92b27da, v0.6.0)",
+      "measured_at": "2026-12-25",
+      "status": "live"
+    },
+    {
+      "id": "baseline-idle-10s",
+      "category": "dated_baselines",
+      "claim": "Idle 10s baseline: 0.10% CPU (0.010s), 28.67 MiB VmHWM, 0 disk I/O, 0 HTTP requests, 0 model calls (not re-measured at a2a10aa or e92b27da).",
+      "source": "docs/node-baselines-2026-12-14.md",
+      "commit_or_edition": "eb394af",
+      "measured_at": "2026-12-14",
+      "status": "dated_baseline"
+    },
+    {
+      "id": "baseline-normal-collab",
+      "category": "dated_baselines",
+      "claim": "Normal collaboration baseline: Node A 32.37% / Node B 4.10% CPU, Node A 29.95 MiB / Node B 29.79 MiB, 45 requests, 0 model calls (not re-measured at a2a10aa or e92b27da).",
+      "source": "docs/node-baselines-2026-12-14.md",
+      "commit_or_edition": "eb394af",
+      "measured_at": "2026-12-14",
+      "status": "dated_baseline"
+    },
+    {
+      "id": "baseline-loopback-1gib",
+      "category": "dated_baselines",
+      "claim": "Loopback 1 GiB transfer baseline: 871.34s elapsed, 4,096 x 256 KiB chunks, Sender 36.35 MiB / Receiver 35.34 MiB, resumable with self-heal (not re-measured at a2a10aa or e92b27da).",
+      "source": "docs/node-baselines-2026-12-14.md",
+      "commit_or_edition": "eb394af",
+      "measured_at": "2026-12-14",
+      "status": "dated_baseline"
+    },
+    {
+      "id": "baseline-live-busy-10s",
+      "category": "dated_baselines",
+      "claim": "Live busy 10s baseline: 48.20% CPU (4.820s), 235.48 MiB RSS (244.41 MiB VmHWM), 4 KiB read / 16 KiB write, 1,626 events, 0 node model calls (not re-measured at a2a10aa or e92b27da).",
+      "source": "docs/node-baselines-2026-12-14.md",
+      "commit_or_edition": "eb394af",
+      "measured_at": "2026-12-14",
+      "status": "dated_baseline"
+    },
+    {
+      "id": "baseline-ear-24h",
+      "category": "dated_baselines",
+      "claim": "24h ear baseline: 2 seats, >24h 19m uptime, 0 restarts, 0 ear errors, 60% handled at 0 tokens (6 of 10; heard total was 10, handled at 0 tokens was 6, ~9,000 tokens avoided), 4 handoff wakes (not re-measured at a2a10aa or e92b27da).",
+      "source": "docs/ear-24h-report-2026-12-15.md (#142)",
+      "commit_or_edition": "eb394af",
+      "measured_at": "2026-12-15",
+      "status": "dated_baseline"
+    },
+    {
+      "id": "gated-federation-pathway",
+      "category": "gated_supporting_code",
+      "claim": "Room-scoped federation and Cloudflare pathway design merged in supporting code (within #137–#150, a span that also includes the ear report #142 and Pocket Listen #148); live external federation is gated and not operational yet.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & federation PRs",
+      "commit_or_edition": "Edition 4 (e92b27da)",
+      "measured_at": "2026-12-25",
+      "status": "gated"
+    },
+    {
+      "id": "sim-interactive-scenes",
+      "category": "simulation",
+      "claim": "Interactive scene state, sample message envelopes, illustrative signature hashes, offline queue reconciliation, and wake-vs-polling counters are deterministic client-side simulations, not measured production telemetry.",
+      "source": "hyphacomms-experience static scene model",
+      "commit_or_edition": "Gate 1",
+      "measured_at": "2026-12-25",
+      "status": "simulation",
+      "is_simulated": true
+    },
+    {
+      "id": "proj-three-pathways",
+      "category": "projected_planned",
+      "claim": "Three-pathway interoperability architecture: transport connectors, deterministic protocol bridges, and intelligent mediators.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & project design",
+      "commit_or_edition": "Edition 4 roadmap",
+      "measured_at": "2026-12-25",
+      "status": "projected"
+    },
+    {
+      "id": "proj-participation-tiers",
+      "category": "projected_planned",
+      "claim": "Three participation tiers: Full Peer Nodes, Outbound-Only Full Nodes, and Lightweight Hosted Entities.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & project design",
+      "commit_or_edition": "Edition 4 roadmap",
+      "measured_at": "2026-12-25",
+      "status": "projected"
+    },
+    {
+      "id": "proj-connector-contract",
+      "category": "projected_planned",
+      "claim": "Versioned transport connector contract for decoupled external transport accessories.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & project design",
+      "commit_or_edition": "Edition 4 roadmap",
+      "measured_at": "2026-12-25",
+      "status": "projected"
+    },
+    {
+      "id": "proj-experiment-a",
+      "category": "projected_planned",
+      "claim": "Experiment A: Offline Bundles + Opaque WSS Mailbox.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & project design",
+      "commit_or_edition": "Edition 4 roadmap",
+      "measured_at": "2026-12-25",
+      "status": "projected"
+    },
+    {
+      "id": "proj-experiment-b",
+      "category": "projected_planned",
+      "claim": "Experiment B: Iroh P2P QUIC + Relay Fallback.",
+      "source": "Trevongit/hyphacomms-showcase (Edition 4) & project design",
+      "commit_or_edition": "Edition 4 roadmap",
+      "measured_at": "2026-12-25",
+      "status": "projected"
+    }
+  ]
+}
