@@ -16,7 +16,7 @@
     { at: 18, kicker: "Resilience", text: "When the connection goes quiet, your world does not have to stop." },
     { at: 30, kicker: "A direct path", text: "A private mesh can carry a note without a central hub." },
     { at: 44, kicker: "Working together", text: "A person, a builder, and a reviewer can finish one small piece of work." },
-    { at: 56, kicker: "Honest scope", text: "Some paths are in use, some are gated, and some are only a roadmap." }
+    { at: 56, kicker: "Honest scope", text: "Some paths are illustrated, some are gated, and some are only a roadmap." }
   ];
 
   var teamSteps = [
@@ -377,35 +377,74 @@
     $("path-toggle").textContent = linked ? "Quiet the path" : "Open the path again";
   }
 
+  var groveNotes = [];
+  var domeNotes = [];
+  var LOG_CAP = 4;
+
+  function trimNotes(bucket) {
+    var kept = [];
+    var spare = LOG_CAP;
+    bucket.forEach(function (entry) {
+      if (entry.hold) kept.push(entry);
+      else if (spare > 0) {
+        spare -= 1;
+        kept.push(entry);
+      }
+    });
+    bucket.length = 0;
+    kept.forEach(function (entry) { bucket.push(entry); });
+  }
+
+  function renderNotes(list, bucket) {
+    list.replaceChildren();
+    bucket.forEach(function (entry) {
+      var li = document.createElement("li");
+      li.textContent = entry.text;
+      list.appendChild(li);
+    });
+  }
+
+  function paintPlaces() {
+    renderNotes($("log-home"), groveNotes);
+    renderNotes($("log-field"), domeNotes);
+  }
+
   function writeSide(origin) {
-    var note = origin === "home" ? "A grove note, written locally." : "A dome note, written locally.";
-    var home = $("log-home");
-    var field = $("log-field");
+    var body = origin === "home" ? "A grove note, written locally." : "A dome note, written locally.";
     if (linked) {
-      addLog(home, "Both places: " + note);
-      addLog(field, "Both places: " + note);
+      groveNotes.unshift({ text: "Both places: " + body, hold: false });
+      domeNotes.unshift({ text: "Both places: " + body, hold: false });
     } else if (origin === "home") {
-      addLog(home, "Waiting at the grove: " + note);
+      groveNotes.unshift({ text: "Waiting at the grove: " + body, hold: true, side: "grove", body: body });
     } else {
-      addLog(field, "Waiting at the dome: " + note);
+      domeNotes.unshift({ text: "Waiting at the dome: " + body, hold: true, side: "dome", body: body });
     }
+    trimNotes(groveNotes);
+    trimNotes(domeNotes);
+    paintPlaces();
   }
 
   function catchUp() {
-    var home = $("log-home");
-    var field = $("log-field");
-    Array.prototype.slice.call(home.children).forEach(function (li) {
-      if (li.textContent.indexOf("Waiting at the grove") === 0) {
-        addLog(field, "Caught up: " + li.textContent.replace("Waiting at the grove: ", ""));
-        li.textContent = li.textContent.replace("Waiting at the grove", "Now on both sides");
-      }
+    var waitingGrove = groveNotes.filter(function (entry) { return entry.hold && entry.side === "grove"; });
+    var waitingDome = domeNotes.filter(function (entry) { return entry.hold && entry.side === "dome"; });
+    function settle(entry) {
+      if (!entry.hold || entry.side === "synced") return;
+      entry.text = "Now on both sides: " + entry.body;
+      entry.side = "synced";
+    }
+    groveNotes.forEach(settle);
+    domeNotes.forEach(settle);
+    waitingDome.forEach(function (entry) {
+      groveNotes.unshift({ text: "Caught up: " + entry.body, hold: true, side: "synced", body: entry.body });
     });
-    Array.prototype.slice.call(field.children).forEach(function (li) {
-      if (li.textContent.indexOf("Waiting at the dome") === 0) {
-        addLog(home, "Caught up: " + li.textContent.replace("Waiting at the dome: ", ""));
-        li.textContent = li.textContent.replace("Waiting at the dome", "Now on both sides");
-      }
+    waitingGrove.forEach(function (entry) {
+      domeNotes.unshift({ text: "Caught up: " + entry.body, hold: true, side: "synced", body: entry.body });
     });
+    trimNotes(groveNotes);
+    trimNotes(domeNotes);
+    groveNotes.forEach(function (entry) { entry.hold = false; });
+    domeNotes.forEach(function (entry) { entry.hold = false; });
+    paintPlaces();
   }
 
   function bind() {
