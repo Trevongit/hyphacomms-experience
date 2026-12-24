@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 788" role="img" aria-label="A quiet drawn valley with luminous domes and a still river">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c4a62"/>
+      <stop offset="0.45" stop-color="#3e7f78"/>
+      <stop offset="1" stop-color="#d7efe4"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7ec8c2"/>
+      <stop offset="1" stop-color="#1d4c55"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff4c8"/>
+      <stop offset="0.4" stop-color="#9ee7c2"/>
+      <stop offset="1" stop-color="#9ee7c2" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1400" height="788" fill="url(#sky)"/>
+  <circle cx="1080" cy="120" r="36" fill="#f7f1cf"/>
+  <path d="M0 430 C180 390 280 470 460 440 C680 400 760 500 980 450 C1160 414 1280 470 1400 430 L1400 788 L0 788 Z" fill="#16352c"/>
+  <path d="M0 520 C220 490 340 560 560 530 C820 492 900 580 1120 540 C1260 516 1340 548 1400 530 L1400 788 L0 788 Z" fill="#214838"/>
+  <path d="M180 560 C420 500 620 620 900 560 C1080 524 1220 590 1400 560 L1400 700 L0 720 L0 600 Z" fill="url(#water)"/>
+  <g fill="#10261d">
+    <path d="M40 470 L90 300 L140 470 Z"/>
+    <path d="M120 500 L190 250 L260 500 Z"/>
+    <path d="M1180 480 L1240 280 L1310 480 Z"/>
+    <path d="M1280 500 L1340 320 L1400 500 Z"/>
+  </g>
+  <g>
+    <ellipse cx="430" cy="500" rx="90" ry="28" fill="#2f6a45"/>
+    <path d="M390 500 L430 430 L470 500 Z" fill="none" stroke="#d9fff0" stroke-width="3"/>
+    <circle cx="430" cy="470" r="46" fill="url(#glow)"/>
+    <ellipse cx="820" cy="530" rx="110" ry="30" fill="#2a6244"/>
+    <path d="M770 530 L820 450 L870 530 Z" fill="none" stroke="#fff1c4" stroke-width="3"/>
+    <circle cx="820" cy="495" r="54" fill="url(#glow)"/>
+    <ellipse cx="1080" cy="500" rx="70" ry="22" fill="#24563c"/>
+    <circle cx="1080" cy="472" r="36" fill="url(#glow)"/>
+  </g>
+  <path d="M470 490 C620 450 700 560 1040 480" fill="none" stroke="#e9fff4" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+</svg>
