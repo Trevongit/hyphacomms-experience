@@ -47,6 +47,8 @@ GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{4,}")
+UTF16LE_RUN_RE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
+UTF16BE_RUN_RE = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
 CONTRADICTORY_SIM_RE = re.compile(
     r"\b(?:simulated|simulation|illustrative)\b.{0,80}\b(?:measured|actual telemetry|real telemetry)\b"
     r"|\b(?:measured|actual telemetry|real telemetry)\b.{0,80}\b(?:simulated|simulation|illustrative)\b",
@@ -138,8 +140,25 @@ def check_repo_path(rel: Path, extra_deny: list[str], errors: list[str]) -> None
             errors.append(f"{rel_posix}: forbidden denylist match in path ({extra!r})")
 
 
-def _extract_ascii_runs(blob: bytes) -> list[str]:
-    return [m.decode("ascii", errors="ignore") for m in PRINTABLE_STR_RE.findall(blob)]
+def _extract_text_runs(blob: bytes) -> list[str]:
+    """Extract ASCII/UTF-8 and UTF-16LE/UTF-16BE (both alignments) text runs from binary metadata."""
+    runs: list[str] = [m.decode("ascii", errors="ignore") for m in PRINTABLE_STR_RE.findall(blob)]
+    for offset in (0, 1):
+        sliced = blob[offset:]
+        for match in UTF16LE_RUN_RE.findall(sliced):
+            runs.append(match.decode("utf-16-le", errors="ignore"))
+        for match in UTF16BE_RUN_RE.findall(sliced):
+            runs.append(match.decode("utf-16-be", errors="ignore"))
+        # Also decode full aligned UTF-16 slices to catch non-ASCII Unicode runs
+        even_len = len(sliced) - (len(sliced) % 2)
+        if even_len >= 8:
+            for enc in ("utf-16-le", "utf-16-be"):
+                decoded = sliced[:even_len].decode(enc, errors="ignore")
+                printable = "".join(ch if ch.isprintable() else "\n" for ch in decoded)
+                for seg in printable.splitlines():
+                    if len(seg.strip()) >= 4:
+                        runs.append(seg)
+    return runs
 
 
 def _extract_png_metadata(data: bytes) -> list[str]:
@@ -172,7 +191,7 @@ def _extract_png_metadata(data: bytes) -> list[str]:
                     raw_text = zlib.decompress(raw_text)
                 chunks.append(f"{key}: {raw_text.decode('utf-8', errors='replace')}")
         elif ctype == b"eXIf":
-            chunks.extend(_extract_ascii_runs(cdata))
+            chunks.extend(_extract_text_runs(cdata))
         if ctype == b"IEND":
             break
     return chunks
@@ -200,7 +219,7 @@ def _extract_jpeg_metadata(data: bytes) -> list[str]:
         seg_data = data[pos + 2 : pos + seg_len]
         pos += seg_len
         if marker == 0xFE or (0xE1 <= marker <= 0xEF):
-            chunks.extend(_extract_ascii_runs(seg_data))
+            chunks.extend(_extract_text_runs(seg_data))
     return chunks
 
 
@@ -215,7 +234,7 @@ def _extract_webp_metadata(data: bytes) -> list[str]:
         cdata = data[pos + 8 : pos + 8 + size]
         pos += 8 + size + (size % 2)
         if fourcc in (b"EXIF", b"XMP ", b"ICCP"):
-            chunks.extend(_extract_ascii_runs(cdata))
+            chunks.extend(_extract_text_runs(cdata))
     return chunks
 
 
@@ -237,21 +256,25 @@ def _extract_gif_metadata(data: bytes) -> list[str]:
             collected.extend(data[idx : idx + sub_len])
             idx += sub_len
         if collected:
-            chunks.extend(_extract_ascii_runs(bytes(collected)))
+            chunks.extend(_extract_text_runs(bytes(collected)))
     return chunks
 
 
 def _extract_pdf_metadata(data: bytes) -> list[str]:
     if not data.startswith(b"%PDF-"):
         raise ValueError("invalid PDF header")
-    chunks = _extract_ascii_runs(data)
-    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.DOTALL):
-        raw_stream = match.group(1)
-        try:
+    chunks = _extract_text_runs(data)
+    for match in re.finditer(rb"<<(.*?)>>\s*stream\r?\n(.*?)\r?\nendstream", data, re.DOTALL):
+        dict_bytes, raw_stream = match.group(1), match.group(2)
+        if b"/FlateDecode" in dict_bytes:
             decompressed = zlib.decompress(raw_stream)
-            chunks.extend(_extract_ascii_runs(decompressed))
-        except zlib.error:
-            pass
+            chunks.extend(_extract_text_runs(decompressed))
+        else:
+            try:
+                decompressed = zlib.decompress(raw_stream)
+                chunks.extend(_extract_text_runs(decompressed))
+            except zlib.error:
+                pass
     return chunks
 
 
@@ -350,6 +373,25 @@ def check_evidence_manifest(errors: list[str]) -> None:
                 errors.append(
                     f"evidence/evidence_manifest.json: claim '{cid}' has contradictory simulation/measured wording"
                 )
+
+        is_simulated = claim.get("is_simulated")
+        if is_simulated is not None and not isinstance(is_simulated, bool):
+            errors.append(
+                f"evidence/evidence_manifest.json: claim '{cid}' has non-boolean is_simulated"
+            )
+        if is_simulated is True:
+            if status in {"live", "dated_baseline"} or status != "simulation":
+                errors.append(
+                    f"evidence/evidence_manifest.json: claim '{cid}' has is_simulated=true with status {status!r}"
+                )
+            if "measured" in lowered and "not measured" not in lowered and "rather than measured" not in lowered:
+                errors.append(
+                    f"evidence/evidence_manifest.json: claim '{cid}' with is_simulated=true claims a measured outcome"
+                )
+        if is_simulated is False and status == "simulation":
+            errors.append(
+                f"evidence/evidence_manifest.json: claim '{cid}' has is_simulated=false with status 'simulation'"
+            )
 
         if status == "simulation" and "measured" in lowered and "not measured" not in lowered:
             errors.append(
