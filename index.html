@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A calm public introduction to HyphaComms. The landscape is the interface.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>HyphaComms — The Living Mesh</title>
+  <link rel="icon" href="art/quiet-valley.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/experience.css">
+</head>
+<body>
+  <a class="skip" href="#stage">Skip to the landscape</a>
+  <header class="top">
+    <p class="brand">HyphaComms <span>The Living Mesh</span></p>
+    <div class="tabs" role="tablist" aria-label="Visitor paths">
+      <button type="button" class="tab" id="tab-watch" role="tab" aria-selected="true" aria-controls="view-watch" data-view="watch">Watch</button>
+      <button type="button" class="tab" id="tab-explore" role="tab" aria-selected="false" aria-controls="view-explore" data-view="explore" tabindex="-1">Explore</button>
+      <button type="button" class="tab" id="tab-investigate" role="tab" aria-selected="false" aria-controls="view-investigate" data-view="investigate" tabindex="-1">Investigate</button>
+    </div>
+    <div class="tools">
+      <button type="button" id="quiet-pictures" aria-pressed="false">Quiet pictures</button>
+      <button type="button" id="calm-motion" aria-pressed="false">Calm motion</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <section id="view-watch" role="tabpanel" aria-labelledby="tab-watch" tabindex="-1">
+      <div class="land" data-art="valley">
+        <img class="land-photo" alt="" width="1400" height="788" data-src="art/valley.webp">
+        <img class="land-drawn" alt="" width="1400" height="788" src="art/quiet-valley.svg">
+      </div>
+      <div class="card watch-card">
+        <div id="caption-live" aria-live="polite">
+          <p class="kicker" id="caption-kicker">Opening</p>
+          <p class="lead" id="caption-text">Imagine your computer as its own little world.</p>
+        </div>
+        <div class="row">
+          <button type="button" id="watch-play">Play the story</button>
+          <button type="button" id="watch-skip">Skip to Explore</button>
+          <label class="speed">Pace
+            <select id="watch-speed">
+              <option value="0.75">Slow</option>
+              <option value="1" selected>Steady</option>
+              <option value="1.5">Brisk</option>
+            </select>
+          </label>
+          <button type="button" id="watch-voice" aria-pressed="false">Speech off</button>
+        </div>
+        <label class="scrub">Story position
+          <input id="watch-scrub" type="range" min="0" max="68" value="0" step="1" aria-valuemin="0" aria-valuemax="68" aria-valuenow="0">
+        </label>
+        <p class="time" id="watch-time">0:00 / 1:08</p>
+        <details class="transcript">
+          <summary>Read the whole story</summary>
+          <ol>
+            <li>Imagine your computer as its own little world.</li>
+            <li>Your conversations belong to you. Another computer can work with yours.</li>
+            <li>When the connection goes quiet, your world does not have to stop.</li>
+            <li>A private mesh can carry a note without a central hub.</li>
+            <li>A person, a builder, and a reviewer can finish one small piece of work.</li>
+            <li>Some paths are illustrated, some are gated, and some are only a roadmap.</li>
+          </ol>
+        </details>
+      </div>
+    </section>
+
+    <section id="view-explore" role="tabpanel" aria-labelledby="tab-explore" tabindex="-1" hidden>
+      <div class="land" id="explore-land" data-art="valley">
+        <img class="land-photo" alt="" width="1400" height="788" data-src="art/valley.webp">
+        <img class="land-drawn" alt="" width="1400" height="788" src="art/quiet-valley.svg">
+      </div>
+      <div class="card explore-card">
+        <div class="scene-tabs" role="tablist" aria-label="Five discoveries">
+          <button type="button" class="scene-tab" id="scene-tab-connect" role="tab" aria-selected="true" aria-controls="scene-connect" data-scene="connect">Connect</button>
+          <button type="button" class="scene-tab" id="scene-tab-team" role="tab" aria-selected="false" aria-controls="scene-team" data-scene="team" tabindex="-1">Team</button>
+          <button type="button" class="scene-tab" id="scene-tab-recover" role="tab" aria-selected="false" aria-controls="scene-recover" data-scene="recover" tabindex="-1">Recover</button>
+          <button type="button" class="scene-tab" id="scene-tab-wake" role="tab" aria-selected="false" aria-controls="scene-wake" data-scene="wake" tabindex="-1">Wake</button>
+          <button type="button" class="scene-tab" id="scene-tab-paths" role="tab" aria-selected="false" aria-controls="scene-paths" data-scene="paths" tabindex="-1">Pathways</button>
+        </div>
+
+        <div id="scene-connect" class="scene" role="tabpanel" aria-labelledby="scene-tab-connect">
+          <p class="chip">Illustration</p>
+          <h2>Connect independent nodes</h2>
+          <p>Choose two places and send a sample note. Each place keeps its own copy. There is no central hub in the direct view.</p>
+          <div id="link-diagram" class="diagram" role="img" aria-label="Two places and the path between them"></div>
+          <div class="row">
+            <label>From
+              <select id="node-from">
+                <option>Grove</option>
+                <option>Dome</option>
+                <option>Ridge</option>
+              </select>
+            </label>
+            <label>To
+              <select id="node-to">
+                <option>Dome</option>
+                <option>Grove</option>
+                <option>Ridge</option>
+              </select>
+            </label>
+          </div>
+          <label class="block">Sample note
+            <input id="note-text" type="text" maxlength="160" value="The morning note is ready.">
+          </label>
+          <div class="row">
+            <button type="button" id="send-note">Send the sample note</button>
+            <button type="button" id="hub-toggle" aria-pressed="false">Show a central hub</button>
+          </div>
+          <p id="note-status" class="status" role="status"></p>
+          <ul id="note-log" class="log"></ul>
+        </div>
+
+        <div id="scene-team" class="scene" role="tabpanel" aria-labelledby="scene-tab-team" hidden>
+          <p class="chip">Illustration</p>
+          <h2>Assemble a team</h2>
+          <p>One small goal moves from a person, to a builder, to a reviewer, and back to a check. These are story roles.</p>
+          <ol id="team-track" class="steps"></ol>
+          <p id="team-detail" class="detail"></p>
+          <div class="row">
+            <button type="button" id="team-play">Play the steps</button>
+            <button type="button" id="team-next">Next step</button>
+          </div>
+        </div>
+
+        <div id="scene-recover" class="scene" role="tabpanel" aria-labelledby="scene-tab-recover" hidden>
+          <p class="chip">Illustration</p>
+          <h2>Disconnect and recover</h2>
+          <p id="link-state">The path is open. A note written on one side appears on the other.</p>
+          <div class="row">
+            <button type="button" id="path-toggle" aria-pressed="false">Quiet the path</button>
+            <button type="button" id="write-home">Write at the grove</button>
+            <button type="button" id="write-field">Write at the dome</button>
+          </div>
+          <div class="pair">
+            <article>
+              <h3>Grove</h3>
+              <ul id="log-home" class="log"></ul>
+            </article>
+            <article>
+              <h3>Dome</h3>
+              <ul id="log-field" class="log"></ul>
+            </article>
+          </div>
+        </div>
+
+        <div id="scene-wake" class="scene" role="tabpanel" aria-labelledby="scene-tab-wake" hidden>
+          <p class="chip">Illustration, not a measurement</p>
+          <h2>Wake only what matters</h2>
+          <p>The left sketch looks again and again and finds nothing. The right sketch counts one meaningful event at a time. Neither number is a benchmark.</p>
+          <div class="pair">
+            <article>
+              <h3>Checking over and over</h3>
+              <p class="count"><span id="poll-count">0</span> checks, <span id="poll-empty">0</span> empty</p>
+              <button type="button" id="poll-run">Run the sketch</button>
+            </article>
+            <article>
+              <h3>A meaningful event</h3>
+              <p class="count"><span id="wake-count">0</span> events worth attention</p>
+              <button type="button" id="wake-once">Count one meaningful event</button>
+            </article>
+          </div>
+        </div>
+
+        <div id="scene-paths" class="scene" role="tabpanel" aria-labelledby="scene-tab-paths" hidden>
+          <p class="chip">Scope labels</p>
+          <h2>Open future pathways</h2>
+          <p>Wider ideas stay removable. A label says illustration, gated, or roadmap. Nothing here is a measured claim.</p>
+          <ul class="paths">
+            <li>
+              <strong>Private mesh</strong>
+              <span class="badge">Illustration</span>
+              <p>The sketch shows a direct private path. This page does not open one.</p>
+            </li>
+            <li>
+              <strong>External federation</strong>
+              <span class="badge gated">Gated, not operational</span>
+              <p>Supporting work for a wider pathway exists. Live external federation is not operational, and that work is not one single span.</p>
+            </li>
+            <li>
+              <strong>Future connectors, bridges, and mediators</strong>
+              <span class="badge planned">Roadmap, not shipped</span>
+              <p>Transport connectors, deterministic bridges, and intelligent mediators are ideas for later. They are not current capability.</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-investigate" role="tabpanel" aria-labelledby="tab-investigate" tabindex="-1" hidden>
+      <div class="land" data-art="bridge">
+        <img class="land-photo" alt="" width="1400" height="788" data-src="art/bridge.webp">
+        <img class="land-drawn" alt="" width="1400" height="788" src="art/quiet-valley.svg">
+      </div>
+      <div class="card investigate-card">
+        <p class="kicker">At your own pace</p>
+        <h2>Look at the real public record</h2>
+        <p>The showcase keeps the captures and the current edition. This landscape does not invent counts, and it does not connect to a live node.</p>
+        <p><a class="go" href="https://trevongit.github.io/hyphacomms-showcase/">Open the public showcase</a></p>
+        <ul class="disclosures">
+          <li>Everything you can click here is a static illustration or a link.</li>
+          <li>Sample notes and counters are not measurements.</li>
+          <li>Encryption in HyphaComms has not been independently security-audited.</li>
+          <li>Older dated baselines were not re-measured for this page.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Concept art is a visual metaphor, not a product screenshot. Public wording for the private path is “private mesh”.</p>
+  </footer>
+  <noscript>
+    <div class="card noscript-card">
+      <h2>The story without motion</h2>
+      <p>Watch is a one-minute captioned introduction. Explore has five illustrations: connect two places, assemble a small team, recover after a quiet path, wake only for a meaningful event, and see which wider pathways are only a roadmap.</p>
+      <p><a href="https://trevongit.github.io/hyphacomms-showcase/">Open the public showcase</a></p>
+    </div>
+  </noscript>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

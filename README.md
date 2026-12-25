@@ -8,6 +8,8 @@ Visitors can **Watch**, **Explore**, and **Investigate**. The landscape is the i
 
 Gate 1 is in progress: storyboard, lightweight static shell, and a sanitised public evidence manifest.
 
+Open `index.html` in a browser. No install is required. `STORYBOARD.md` is the scene list. Quiet pictures uses the drawn landscape in `art/quiet-valley.svg`.
+
 Pull requests stay marked **DO NOT MERGE** until the project owner inspects previews and approves. GitHub Pages is not enabled.
 
 ## Boundaries
