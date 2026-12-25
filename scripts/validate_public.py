@@ -49,13 +49,20 @@ GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{4,}")
 UTF16LE_RUN_RE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
 UTF16BE_RUN_RE = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
-CLAUSE_SPLIT_RE = re.compile(r"[.;!?]+|,\s+(?=(?:while|whereas|but|however)\b)", re.IGNORECASE)
+CLAUSE_SPLIT_RE = re.compile(
+    r"[.;!?]+|\b(?:but|while|whereas|however|and|yet)\b",
+    re.IGNORECASE,
+)
 MEASURED_WORD_RE = re.compile(r"\bmeasured\b", re.IGNORECASE)
 NEGATED_MEASURED_PREFIX_RE = re.compile(
-    r"(?:\b(?:not|never|no|without|neither|nor)\b|\brather\s+than\b|\binstead\s+of\b)(?:\s+[a-z0-9_-]+){0,3}\s*$",
+    r"(?:\b(?:not|never|no|without|neither|nor)\b|\brather\s+than\b|\binstead\s+of\b)(?:\s+(?!but\b|while\b|whereas\b|however\b|and\b|yet\b)[a-z0-9_-]+){0,3}\s*$",
     re.IGNORECASE,
 )
 SIM_WORD_RE = re.compile(r"\b(?:simulated|simulation|illustrative)\b", re.IGNORECASE)
+POSITIVE_TELEMETRY_RE = re.compile(
+    r"(?<!\bnot\s)(?<!\bnot\s\s)\b(?:actual|real)\s+telemetry\b",
+    re.IGNORECASE,
+)
 
 
 def load_extra_denylist(errors: list[str]) -> tuple[list[str], Path | None]:
@@ -114,16 +121,14 @@ def has_unnegated_measured(text: str) -> bool:
 
 def has_contradictory_sim_measured(text: str) -> bool:
     """Return True if any clause pairs simulation wording with an unnegated measured/telemetry assertion."""
-    for clause in CLAUSE_SPLIT_RE.split(text):
-        if not SIM_WORD_RE.search(clause):
+    # Check sentence/major-clause level for simulation context paired with unnegated measured or telemetry.
+    for sentence in re.split(r"[.;!?]+", text):
+        if not SIM_WORD_RE.search(sentence):
             continue
-        if has_unnegated_measured(clause) or re.search(
-            r"\b(?:actual|real)\s+telemetry\b", clause, re.IGNORECASE
-        ):
-            if not re.search(
-                r"\bnot\s+(?:actual|real)\s+telemetry\b", clause, re.IGNORECASE
-            ):
-                return True
+        if has_unnegated_measured(sentence):
+            return True
+        if POSITIVE_TELEMETRY_RE.search(sentence):
+            return True
     return False
 
 

@@ -18,7 +18,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 DANGEROUS_DOM_SINKS_RE = re.compile(
-    r"\.(?:innerHTML|outerHTML|insertAdjacentHTML)\b|\bdocument\.write(?:ln)?\b"
+    r"""(?:\.(?:innerHTML|outerHTML|insertAdjacentHTML)\b|\[\s*['"](?:innerHTML|outerHTML|insertAdjacentHTML)['"]\s*\]|\bdocument(?:\.write(?:ln)?\b|\s*\[\s*['"]write(?:ln)?['"]\s*\]))"""
 )
 
 HONESTY_CLAIM_RE = re.compile(
@@ -31,17 +31,11 @@ ILLUSTRATIVE_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-REQUIRED_CSP_DIRECTIVES: dict[str, str] = {
-    "default-src": "'self'",
-    "img-src": "'self'",
-    "style-src": "'self'",
-    "script-src": "'self'",
-    "font-src": "'self'",
-    "connect-src": "'none'",
-    "media-src": "'none'",
-    "object-src": "'none'",
-    "base-uri": "'none'",
-    "form-action": "'none'",
+DISALLOWED_OVERRIDE_DIRECTIVES = {
+    "script-src-elem",
+    "script-src-attr",
+    "style-src-elem",
+    "style-src-attr",
 }
 
 
@@ -90,8 +84,49 @@ def check_xss_sinks(errors: list[str]) -> None:
                 errors.append(f"{rel}:{line_no}: dangerous DOM sink ({match.group(0)!r})")
 
 
+REQUIRED_CSP_DIRECTIVES: dict[str, str] = {
+    "default-src": "'self'",
+    "img-src": "'self'",
+    "style-src": "'self'",
+    "script-src": "'self'",
+    "font-src": "'self'",
+    "connect-src": "'none'",
+    "media-src": "'none'",
+    "object-src": "'none'",
+    "base-uri": "'none'",
+    "form-action": "'none'",
+}
+
+
+def validate_csp_policy(raw_csp: str, errors: list[str], source: str = "index.html") -> None:
+    """Validate a single CSP policy string against required directives, duplicates, and overrides."""
+    directives: dict[str, str] = {}
+    for part in raw_csp.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        tokens = part.split()
+        key = tokens[0].lower()
+        val = " ".join(tokens[1:])
+        if key in directives:
+            errors.append(f"{source}: duplicate CSP directive '{key}'")
+            continue
+        directives[key] = val
+        if key in DISALLOWED_OVERRIDE_DIRECTIVES and val != "'none'":
+            errors.append(
+                f"{source}: weaker CSP override directive '{key}' ({val!r}) is not allowed"
+            )
+
+    for key, expected in REQUIRED_CSP_DIRECTIVES.items():
+        actual = directives.get(key)
+        if actual != expected:
+            errors.append(
+                f"{source}: CSP directive '{key}' expected {expected!r}, got {actual!r}"
+            )
+
+
 def check_csp(errors: list[str]) -> None:
-    """Fail if index.html is missing the CSP meta tag or weakens its directives."""
+    """Fail if index.html is missing the CSP meta tag, has duplicates, or weakens directives."""
     index_html = REPO_ROOT / "index.html"
     if not index_html.is_file():
         errors.append("index.html: missing shell entry point")
@@ -102,22 +137,11 @@ def check_csp(errors: list[str]) -> None:
     if not parser.csp_values:
         errors.append("index.html: missing Content-Security-Policy meta tag")
         return
+    if len(parser.csp_values) > 1:
+        errors.append("index.html: multiple Content-Security-Policy meta tags are not allowed")
+        return
 
-    raw_csp = parser.csp_values[0]
-    directives: dict[str, str] = {}
-    for part in raw_csp.split(";"):
-        part = part.strip()
-        if not part:
-            continue
-        tokens = part.split()
-        directives[tokens[0].lower()] = " ".join(tokens[1:])
-
-    for key, expected in REQUIRED_CSP_DIRECTIVES.items():
-        actual = directives.get(key)
-        if actual != expected:
-            errors.append(
-                f"index.html: CSP directive '{key}' expected {expected!r}, got {actual!r}"
-            )
+    validate_csp_policy(parser.csp_values[0], errors, source="index.html")
 
 
 def check_shell_honesty(errors: list[str]) -> None:
