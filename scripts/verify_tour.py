@@ -58,7 +58,7 @@ def main() -> int:
     index = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
     tour = (REPO_ROOT / "js" / "tour.js").read_text(encoding="utf-8")
 
-    if 'src="js/tour.js"' not in index:
+    if not re.search(r'src="js/tour[.]js([?][^"]*)?"', index):
         errors.append("index.html: missing js/tour.js")
     if "Start Guided Tour" not in index:
         errors.append("index.html: missing Start Guided Tour button")

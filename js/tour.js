@@ -88,11 +88,40 @@
     state.timers.push(id);
   }
 
+  var activeUtterance = null;
+  var speechBroken = false;
+
+  function speechSupported() {
+    return "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function" && !!window.speechSynthesis;
+  }
+
   function stopVoice() {
     state.speechGen += 1;
+    activeUtterance = null;
     try {
-      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      // Cancelling while nothing is speaking can silently drop the next utterance on Android Chrome.
+      if (speechSupported() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+        window.speechSynthesis.cancel();
+      }
     } catch (err) { /* speech is optional */ }
+  }
+
+  function voiceNote(message) {
+    var note = $("tour-voice-note");
+    if (!note) return;
+    note.textContent = message || "";
+    note.hidden = !message;
+  }
+
+  function voiceFailed(gen) {
+    if (gen !== state.speechGen || !state.active) return;
+    speechBroken = true;
+    state.voice = false;
+    state.speechGen += 1;
+    activeUtterance = null;
+    paint();
+    voiceNote("Voice isn't available in this browser, so the tour continues with captions. For sound, open this page in Chrome.");
+    if (!state.paused) scheduleAdvance();
   }
 
   function pickVoice() {
@@ -107,8 +136,11 @@
 
   function speakStep(step) {
     if (!state.voice || state.paused || !state.active) return;
+    if (!speechSupported()) {
+      voiceFailed(state.speechGen);
+      return;
+    }
     try {
-      if (!window.speechSynthesis) return;
       var gen = state.speechGen + 1;
       stopVoice();
       state.speechGen = gen;
@@ -117,12 +149,31 @@
       utter.rate = 0.98;
       var voice = pickVoice();
       if (voice) utter.voice = voice;
+      var started = false;
+      utter.onstart = function () { started = true; };
       utter.onend = function () {
         if (gen !== state.speechGen || !state.active || state.paused || !state.voice) return;
+        activeUtterance = null;
         if (state.index < steps.length - 1) go(state.index + 1);
+        else scheduleAdvance();
       };
+      utter.onerror = function (event) {
+        var reason = event && event.error;
+        if (reason === "interrupted" || reason === "canceled") return;
+        voiceFailed(gen);
+      };
+      // Keep a reference so Android Chrome does not garbage-collect the utterance mid-speech.
+      activeUtterance = utter;
       window.speechSynthesis.speak(utter);
-    } catch (err) { /* speech is optional */ }
+      // Some Android browsers and in-app WebViews never start and never raise an error.
+      later(function () {
+        if (gen !== state.speechGen || started || !state.voice) return;
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+        voiceFailed(gen);
+      }, 4000);
+    } catch (err) {
+      voiceFailed(state.speechGen);
+    }
   }
 
   function scheduleAdvance() {
@@ -257,6 +308,7 @@
     stopVoice();
     clearDemo();
     document.body.dataset.tour = "off";
+    voiceNote("");
     $("tour-hud").hidden = true;
     $("tour-spot").hidden = true;
     $("tour-pointer").hidden = true;
@@ -279,10 +331,17 @@
   }
 
   function toggleVoice() {
+    if (!state.voice && speechBroken && !speechSupported()) {
+      voiceNote("Voice isn't available in this browser, so the tour continues with captions. For sound, open this page in Chrome.");
+      return;
+    }
     state.voice = !state.voice;
+    if (state.voice) speechBroken = false;
+    voiceNote("");
     clearTourTimers();
     stopVoice();
     paint();
+    // Called straight from the tap, so Android treats speaking as user-initiated.
     if (state.voice && state.active && !state.paused) speakStep(steps[state.index]);
     else if (!state.voice) scheduleAdvance();
   }

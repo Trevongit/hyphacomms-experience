@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="light">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A calm public introduction to HyphaComms. The landscape is the interface.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; media-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>HyphaComms — The Living Mesh</title>
   <link rel="icon" href="art/quiet-valley.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/experience.css">
+  <link rel="stylesheet" href="css/experience.css?v=20261225-3">
 </head>
 <body>
   <a class="skip" href="#stage">Skip to the landscape</a>
@@ -353,10 +354,11 @@
       <button type="button" id="tour-next">Next</button>
       <button type="button" id="tour-voice" aria-pressed="false">Voice off</button>
     </div>
+    <p id="tour-voice-note" class="tour-voice-note" role="status" hidden></p>
     <p class="tour-fine">Voice stays off until you turn it on. Press T to start, Escape to close.</p>
   </aside>
 
-  <script src="js/app.js" defer></script>
-  <script src="js/tour.js" defer></script>
+  <script src="js/app.js?v=20261225-3" defer></script>
+  <script src="js/tour.js?v=20261225-3" defer></script>
 </body>
 </html>
