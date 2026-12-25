@@ -293,3 +293,215 @@ footer, .noscript-card {
   * { scroll-behavior: auto !important; animation: none !important; transition: none !important; }
 }
 body[data-calm="true"] * { animation: none !important; transition: none !important; }
+
+/* Guided talking tour and illustrated mesh characters */
+.mesh-stage {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 5.6rem;
+  width: min(920px, 96vw);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.mesh-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.mesh-note {
+  margin: 0.15rem 0 0;
+  text-align: center;
+  color: #f7fff8;
+  font-size: 0.75rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.mesh-thread {
+  stroke: rgba(255, 250, 241, 0.85);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 10;
+}
+.mesh-thread-soft { opacity: 0.55; }
+.actor-shadow { fill: rgba(8, 24, 18, 0.22); }
+.actor-halo {
+  fill: rgba(255, 250, 241, 0.16);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.actor-name {
+  fill: #f7fff8;
+  font-size: 15px;
+  font-family: "Segoe UI", sans-serif;
+  paint-order: stroke;
+  stroke: rgba(8, 24, 18, 0.55);
+  stroke-width: 3px;
+}
+.react { opacity: 0; transform-box: fill-box; pointer-events: none; }
+.mesh-stage[data-demo="human"] .react[data-react="human"] { opacity: 1; }
+.react-mark { font-size: 16px; }
+.mesh-actor.is-lit .actor-halo,
+.mesh-entity.is-lit .actor-halo,
+#mesh-entities.is-lit .actor-halo { opacity: 1; }
+.spore { transform-box: fill-box; transform-origin: center; }
+
+.tour-start {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  top: 4.6rem;
+  transform: translateX(-50%);
+  background: #fffaf1;
+  color: #123728;
+  border-color: #f3d48a;
+  box-shadow: 0 10px 28px rgba(8, 20, 16, 0.28);
+  font-weight: 650;
+}
+body[data-tour="on"] .tour-start { visibility: hidden; }
+
+.tour-spot {
+  position: fixed;
+  z-index: 20;
+  border: 3px solid #f3d48a;
+  border-radius: 28px;
+  box-shadow: 0 0 0 9999px rgba(8, 22, 18, 0.38), 0 0 24px rgba(243, 212, 138, 0.85);
+  pointer-events: none;
+  transition: left 0.7s ease, top 0.7s ease, width 0.7s ease, height 0.7s ease;
+}
+.tour-pointer {
+  position: fixed;
+  z-index: 21;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  border-radius: 50%;
+  border: 3px solid #f6e7b2;
+  background: rgba(255, 244, 200, 0.35);
+  box-shadow: 0 0 16px #f3d48a;
+  pointer-events: none;
+  transition: left 0.75s ease, top 0.75s ease;
+}
+.tour-pointer::after {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: #f3d48a;
+}
+
+.tour-hud {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 0.7rem;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 1rem));
+  background: rgba(255, 250, 241, 0.94);
+  color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+  padding: 0.75rem 0.9rem 0.7rem;
+  backdrop-filter: blur(10px);
+}
+.tour-top { display: flex; align-items: center; gap: 0.5rem; }
+.tour-kicker {
+  margin: 0;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: var(--moss);
+  font-weight: 700;
+}
+.tour-count { margin: 0 0 0 auto; font-size: 0.8rem; color: var(--muted); }
+.tour-icon {
+  min-height: 36px;
+  padding: 0.25rem 0.7rem;
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.tour-hud h2 { margin: 0.25rem 0 0.2rem; font-size: 1.2rem; }
+.tour-caption { margin: 0 0 0.45rem; line-height: 1.35; }
+.tour-dots { display: flex; gap: 0.35rem; margin: 0.2rem 0 0.45rem; }
+.tour-dot {
+  width: 12px;
+  height: 12px;
+  min-height: 12px;
+  padding: 0;
+  border-radius: 50%;
+  background: #d5ddd8;
+  border: 0;
+}
+.tour-dot[aria-current="step"] { background: var(--moss); box-shadow: 0 0 0 3px rgba(29, 107, 69, 0.2); }
+.tour-dot.is-done { background: #c8962e; }
+.tour-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.tour-controls button {
+  min-height: 40px;
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--line);
+}
+#tour-next, #tour-play { background: var(--moss); color: #f7fff9; border-color: transparent; }
+.tour-fine { margin: 0.4rem 0 0; font-size: 0.75rem; color: var(--muted); }
+
+body[data-tour="on"] #view-watch .watch-card { opacity: 0.18; pointer-events: none; }
+body[data-tour="on"] { padding-bottom: 11rem; }
+
+body:not([data-calm="true"]) .mesh-entity { animation: mesh-bob 3.6s ease-in-out infinite; }
+body:not([data-calm="true"]) #mesh-entity-b { animation-delay: 0.6s; }
+body:not([data-calm="true"]) #mesh-entity-c { animation-delay: 1.1s; }
+body:not([data-calm="true"]) #mesh-human { animation: mesh-bob 4.4s ease-in-out infinite; }
+@keyframes mesh-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -6px; }
+}
+body:not([data-calm="true"]) .mesh-stage[data-demo="event"] .spore,
+body:not([data-calm="true"]) .mesh-stage[data-demo="relay"] .spore {
+  animation: spore-fly 2.4s ease-in-out infinite;
+}
+@keyframes spore-fly {
+  0% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(210px, -70px) scale(1.15); }
+  100% { transform: translate(430px, -40px) scale(1); }
+}
+body:not([data-calm="true"]) .mesh-stage[data-demo="relay"] .relay-pulse {
+  animation: relay-pulse 1.2s ease-in-out infinite;
+}
+@keyframes relay-pulse {
+  50% { transform: scale(1.45); opacity: 0.55; }
+}
+.mesh-stage[data-demo="react"] .react,
+.mesh-stage[data-demo="ear"] .react,
+.mesh-stage[data-demo="bridge"] .react { opacity: 1; }
+body:not([data-calm="true"]) .mesh-stage[data-demo="react"] .react,
+body:not([data-calm="true"]) .mesh-stage[data-demo="ear"] .react {
+  animation: react-pop 0.6s ease;
+}
+@keyframes react-pop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.mesh-stage[data-demo="wake"] #mesh-wake circle:last-of-type { fill: #ffe08a; }
+.mesh-stage[data-demo="bridge"] .bridge-dot { fill: #f3d48a; }
+body:not([data-calm="true"]) .mesh-stage[data-demo="bridge"] .bridge-dot {
+  animation: relay-pulse 1s ease-in-out infinite;
+}
+
+@media (max-width: 700px) {
+  .mesh-stage { top: 11.6rem; width: 100vw; }
+  .tour-start {
+    position: static;
+    transform: none;
+    display: flex;
+    width: max-content;
+    margin: 0 0 0.7rem;
+  }
+  body[data-tour="on"] .tour-start { display: none; }
+  .actor-name { font-size: 18px; }
+  .tour-hud { bottom: 0.4rem; padding: 0.6rem 0.7rem; }
+  .tour-hud h2 { font-size: 1.05rem; }
+  .tour-caption { font-size: 0.92rem; }
+  .tour-fine { display: none; }
+  body[data-tour="on"] #view-watch .watch-card { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-spot, .tour-pointer { transition: none; }
+}
