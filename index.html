@@ -89,6 +89,20 @@
             <li>Written apart</li>
             <li>Together again</li>
           </ol>
+          <div class="row path-actions">
+            <button type="button" id="send-preset" class="ghost">Send the morning note</button>
+            <button type="button" id="path-toggle" class="ghost" aria-pressed="false">Quiet the path</button>
+            <button type="button" id="write-home" class="ghost">Write at the grove</button>
+            <button type="button" id="write-field" class="ghost">Write at the dome</button>
+            <button type="button" id="path-reset" class="ghost">Reset</button>
+          </div>
+          <label class="block note-field">A short note
+            <span class="note-line">
+              <input id="note-text" type="text" maxlength="160" value="The morning note is ready." autocomplete="off" aria-describedby="path-hint">
+              <button type="button" id="send-note" class="ghost">Send this note</button>
+            </span>
+          </label>
+          <p id="note-status" class="status" role="status">Send a note, or quiet the path and keep writing on each side.</p>
           <div id="link-diagram" class="diagram" role="img" aria-label="Grove and Dome joined by a private mesh path"></div>
           <div class="pair places">
             <article class="place" id="place-grove">
@@ -102,20 +116,6 @@
               <ul id="log-field" class="log"></ul>
             </article>
           </div>
-          <label class="block">A short note
-            <input id="note-text" type="text" maxlength="160" value="The morning note is ready." autocomplete="off" aria-describedby="path-hint">
-          </label>
-          <div class="row">
-            <button type="button" id="send-preset" class="ghost">Send the morning note</button>
-            <button type="button" id="send-note" class="ghost">Send this note</button>
-            <button type="button" id="path-toggle" class="ghost" aria-pressed="false">Quiet the path</button>
-          </div>
-          <div class="row">
-            <button type="button" id="write-home" class="ghost">Write at the grove</button>
-            <button type="button" id="write-field" class="ghost">Write at the dome</button>
-            <button type="button" id="path-reset" class="ghost">Reset</button>
-          </div>
-          <p id="note-status" class="status" role="status">Send a note, or quiet the path and keep writing on each side.</p>
           <p id="path-hint" class="fine">Every sample mark is an illustrative simulation. This page does not make a live delivery.</p>
           <p class="gentle-line"><a class="gentle" href="https://trevongit.github.io/hyphacomms-showcase/">Open the dated public record</a></p>
         </div>

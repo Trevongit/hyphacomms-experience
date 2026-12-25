@@ -211,8 +211,14 @@ a.gentle { color: var(--moss); font-weight: 600; }
   font-size: 0.75rem;
 }
 .beats li[aria-current="step"] { background: #123728; color: #f7fff9; }
-#scene-connect .diagram { height: 86px; margin: 0.1rem 0 0.45rem; }
-#scene-connect h2 { font-size: 1.45rem; }
+#scene-connect .diagram { height: 72px; margin: 0.15rem 0 0.35rem; }
+#scene-connect h2 { font-size: 1.35rem; margin-bottom: 0.15rem; }
+#scene-connect .chip { margin-bottom: 0.15rem; }
+#scene-connect .block { margin: 0.35rem 0; }
+#scene-connect .path-actions { margin-top: 0.15rem; }
+.note-line { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
+.note-line input { flex: 1 1 10rem; min-width: 0; }
+.beats { flex-wrap: nowrap; overflow-x: auto; width: 100%; max-width: 100%; min-width: 0; }
 .pair.places { grid-template-columns: 1fr 1fr; align-items: start; }
 .place {
   margin: 0;
@@ -228,12 +234,12 @@ a.gentle { color: var(--moss); font-weight: 600; }
 .place-state { margin: 0 0 0.35rem; font-size: 0.8rem; }
 .note-body { margin: 0; line-height: 1.35; overflow-wrap: anywhere; }
 .note-meta { margin: 0.12rem 0 0; font-size: 0.75rem; overflow-wrap: anywhere; }
-#scene-connect .row button.ghost {
+#scene-connect button.ghost {
   background: rgba(255, 250, 241, 0.92);
   color: var(--ink);
   border-color: var(--line);
 }
-#scene-connect .row button.is-next {
+#scene-connect button.is-next {
   background: var(--moss);
   color: #f7fff9;
   border-color: transparent;
@@ -272,6 +278,15 @@ footer, .noscript-card {
   h2 { font-size: 1.45rem; }
   #stage > section { padding-top: 34vh; }
   .top { padding-bottom: 0.2rem; }
+}
+
+#stage > #view-explore { padding-top: 30vh; }
+@media (min-width: 800px) {
+  #stage > #view-explore { padding-top: 28vh; }
+}
+@media (max-width: 700px) {
+  #stage > #view-explore { padding-top: 24vh; }
+  #scene-connect h2 { font-size: 1.25rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
