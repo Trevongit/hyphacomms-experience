@@ -6,7 +6,7 @@ Visitors can **Watch**, **Explore**, and **Investigate**. The landscape is the i
 
 ## Status
 
-Gate 1 is in progress: storyboard, lightweight static shell, and a sanitised public evidence manifest.
+Gate 1, the bright shell, is on main. Gate 2 adds one playable pathway: connect two places, send a sample note, let the path go quiet, keep writing on each side, then reconnect and watch them match. It is an illustrative simulation.
 
 Open `index.html` in a browser. No install is required. `STORYBOARD.md` is the scene list. Quiet pictures uses the drawn landscape in `art/quiet-valley.svg`.
 

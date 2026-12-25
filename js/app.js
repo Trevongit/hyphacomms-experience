@@ -4,11 +4,18 @@
   var NS = "http://www.w3.org/2000/svg";
   var timers = Object.create(null);
   var watch = { elapsed: 0, duration: 68, playing: false, speed: 1, voice: false };
-  var hub = false;
   var linked = true;
   var teamIndex = 0;
   var teamPlaying = false;
   var scene = "connect";
+  var seenTogether = false;
+  var converging = false;
+  var convergeLeft = [];
+  var noteSerial = 1;
+  var PRESET = "The morning note is ready.";
+  var groveNotes = [];
+  var domeNotes = [];
+  var LOG_CAP = 4;
 
   var captions = [
     { at: 0, kicker: "Opening", text: "Imagine your computer as its own little world." },
@@ -52,9 +59,11 @@
   }
 
   function stopAmbient() {
+    if (converging || convergeLeft.length) finishConverge();
     clearTimer("watch");
     clearTimer("team");
     clearTimer("poll");
+    clearTimer("converge");
     watch.playing = false;
     teamPlaying = false;
     stopSpeech();
@@ -79,6 +88,7 @@
           stopSpeech();
           paintWatchButton();
         }
+        if (name === "converge") finishConverge();
         return;
       }
       fn();
@@ -119,9 +129,11 @@
       paintWatchButton();
     }
     if (name !== "explore") {
+      if (converging || convergeLeft.length) finishConverge();
       teamPlaying = false;
       clearTimer("team");
       clearTimer("poll");
+      clearTimer("converge");
       paintTeamButton();
     }
     mountPictures();
@@ -130,7 +142,7 @@
 
   function artFor(name) {
     if (name === "team") return "art/workshop.webp";
-    if (name === "recover" || name === "investigate") return "art/bridge.webp";
+    if (name === "investigate") return "art/bridge.webp";
     return "art/valley.webp";
   }
 
@@ -151,6 +163,7 @@
   }
 
   function showScene(name, focusIt) {
+    if (name !== "connect" && (converging || convergeLeft.length)) finishConverge();
     scene = name;
     document.querySelectorAll(".scene").forEach(function (panel) {
       panel.hidden = panel.id !== "scene-" + name;
@@ -274,64 +287,360 @@
     return node;
   }
 
-  function paintDiagram() {
-    var from = $("node-from").value;
-    var to = $("node-to").value;
-    var host = $("link-diagram");
-    host.replaceChildren();
-    var svg = svgEl("svg", { viewBox: "0 0 640 150" });
-    var title = svgEl("title", {});
-    title.textContent = hub ? "Illustration of a central hub between two places" : "Illustration of a direct private mesh path";
-    svg.appendChild(title);
-    if (hub) {
-      svg.appendChild(svgEl("path", { d: "M120 78 C200 30 250 30 320 48", fill: "none", stroke: "#a33b32", "stroke-width": "3", "stroke-dasharray": "6 5" }));
-      svg.appendChild(svgEl("path", { d: "M320 48 C390 30 450 30 520 78", fill: "none", stroke: "#a33b32", "stroke-width": "3", "stroke-dasharray": "6 5" }));
-    } else {
-      svg.appendChild(svgEl("path", { d: "M130 78 C240 40 400 110 510 78", fill: "none", stroke: "#1d6b45", "stroke-width": "4" }));
+  var STORIES = [
+    "Grove and Dome are two independent places, joined by a private mesh.",
+    "The note is on both sides. Each place keeps its own copy.",
+    "The path is quiet. The places are still here.",
+    "Each side kept writing. Those notes have not met yet.",
+    "The path is open again, and both sides match."
+  ];
+
+  function sampleMark(text) {
+    var n = 2166136261;
+    var i;
+    for (i = 0; i < text.length; i += 1) {
+      n ^= text.charCodeAt(i);
+      n = Math.imul(n, 16777619) >>> 0;
     }
-    [[90, from], [470, to]].forEach(function (place) {
-      svg.appendChild(svgEl("rect", { x: String(place[0]), y: "48", width: "120", height: "58", rx: "16", fill: "#fffaf1", stroke: "#1d6b45" }));
-      var label = svgEl("text", { x: String(place[0] + 60), y: "82", "text-anchor": "middle", fill: "#14281f", "font-size": "18" });
-      label.textContent = place[1];
-      svg.appendChild(label);
+    return "sim-" + n.toString(16).padStart(8, "0").slice(0, 6);
+  }
+
+  function typedNote() {
+    return $("note-text").value.replace(/\s+/g, " ").trim().slice(0, 160);
+  }
+
+  function setStatus(text) {
+    $("note-status").textContent = text;
+  }
+
+  function makeNote(body, extra) {
+    var note = {
+      id: noteSerial,
+      body: body,
+      mark: sampleMark(body),
+      hold: false,
+      side: "synced",
+      kind: "shared",
+      origin: "both"
+    };
+    noteSerial += 1;
+    if (extra) Object.keys(extra).forEach(function (key) { note[key] = extra[key]; });
+    return note;
+  }
+
+  function trimNotes(bucket) {
+    var kept = [];
+    var spare = LOG_CAP;
+    bucket.forEach(function (entry) {
+      if (entry.hold) kept.push(entry);
+      else if (spare > 0) {
+        spare -= 1;
+        kept.push(entry);
+      }
     });
-    if (hub) {
-      svg.appendChild(svgEl("rect", { x: "250", y: "18", width: "140", height: "36", rx: "12", fill: "#fff1f0", stroke: "#a33b32" }));
-    }
-    var pathLabel = svgEl("text", { x: "320", y: "132", "text-anchor": "middle", fill: "#3d5649", "font-size": "14" });
-    pathLabel.textContent = hub ? "Central hub — one dependency" : "private mesh — both places keep a copy";
-    svg.appendChild(pathLabel);
+    bucket.length = 0;
+    kept.forEach(function (entry) { bucket.push(entry); });
+  }
+
+  function bodiesKey(bucket) {
+    return bucket.map(function (entry) { return entry.body; }).join("\n");
+  }
+
+  function hasNotes() {
+    return groveNotes.length + domeNotes.length > 0;
+  }
+
+  function hasWaiting() {
+    return groveNotes.concat(domeNotes).some(function (entry) { return entry.kind === "waiting"; });
+  }
+
+  function beatIndex() {
+    if (!linked && hasWaiting()) return 3;
+    if (!linked) return 2;
+    if (seenTogether && hasNotes()) return 4;
+    if (hasNotes()) return 1;
+    return 0;
+  }
+
+  function paintDiagram() {
+    var host = $("link-diagram");
+    var quiet = !linked;
+    var label = converging
+      ? "The path between Grove and Dome is coming back together"
+      : quiet
+        ? "The path between Grove and Dome is quiet"
+        : "Grove and Dome joined by a private mesh path";
+    host.replaceChildren();
+    host.classList.toggle("is-converging", converging);
+    host.setAttribute("aria-label", label);
+    var svg = svgEl("svg", { viewBox: "0 0 640 112" });
+    var title = svgEl("title", {});
+    title.textContent = label;
+    svg.appendChild(title);
+    var pathAttrs = {
+      class: "mesh",
+      d: "M156 58 C250 24 390 96 484 58",
+      fill: "none",
+      stroke: quiet ? "#8a5a12" : "#1d6b45",
+      "stroke-width": quiet ? "3" : "4",
+      "stroke-linecap": "round"
+    };
+    if (quiet) pathAttrs["stroke-dasharray"] = "7 7";
+    svg.appendChild(svgEl("path", pathAttrs));
+    [["Grove", 112], ["Dome", 528]].forEach(function (place) {
+      svg.appendChild(svgEl("circle", {
+        cx: String(place[1]),
+        cy: "58",
+        r: "30",
+        fill: "#fffaf1",
+        stroke: quiet ? "#8a5a12" : "#1d6b45",
+        "stroke-width": "2"
+      }));
+      var text = svgEl("text", {
+        x: String(place[1]),
+        y: "63",
+        "text-anchor": "middle",
+        fill: "#14281f",
+        "font-size": "15"
+      });
+      text.textContent = place[0];
+      svg.appendChild(text);
+    });
     host.appendChild(svg);
-    host.setAttribute("aria-label", pathLabel.textContent);
   }
 
-  function addLog(list, text) {
-    var li = document.createElement("li");
-    li.textContent = text;
-    list.prepend(li);
-    while (list.children.length > 4) list.removeChild(list.lastElementChild);
+  function renderNotes(list, bucket) {
+    list.replaceChildren();
+    bucket.forEach(function (entry) {
+      var li = document.createElement("li");
+      var body = document.createElement("p");
+      var meta = document.createElement("p");
+      body.className = "note-body";
+      body.textContent = entry.body;
+      meta.className = "note-meta";
+      meta.textContent = (entry.kind === "waiting" ? "Only here" : "Both sides") + " · " + entry.mark + " · illustrative simulation";
+      li.appendChild(body);
+      li.appendChild(meta);
+      list.appendChild(li);
+    });
   }
 
-  function sendNote() {
-    var from = $("node-from").value;
-    var to = $("node-to").value;
-    var note = $("note-text").value.trim();
-    if (!note) {
-      $("note-status").textContent = "Write a sample note first.";
-      return;
-    }
-    if (from === to) {
-      $("note-status").textContent = "Choose two different places.";
-      return;
-    }
-    if (hub) {
-      $("note-status").textContent = "In the hub sketch, the note waits on the hub instead of arriving directly.";
-      addLog($("note-log"), from + " → hub (waiting): " + note);
-      return;
-    }
-    $("note-status").textContent = "Sample note shown on both places. This is not a live delivery.";
-    addLog($("note-log"), from + " → " + to + " on a private mesh: " + note);
+  function placePhrase(bucket, other) {
+    var waiting = bucket.filter(function (entry) { return entry.kind === "waiting"; }).length;
+    if (converging) return "Coming back together";
+    if (waiting === 1) return "One note is only here";
+    if (waiting > 1) return String(waiting) + " notes are only here";
+    if (!linked && bodiesKey(bucket) !== bodiesKey(other)) return "Different from the other side";
+    if (linked && bucket.length && bodiesKey(bucket) === bodiesKey(other)) return "Same as the other side";
+    if (!linked) return "Here, while the path is quiet";
+    if (!bucket.length) return "Ready for a note";
+    return "Sharing the open path";
+  }
+
+  function paintPathway() {
+    var mood = "";
+    var same = bodiesKey(groveNotes) === bodiesKey(domeNotes);
+    if (converging) mood = "is-meeting";
+    else if (!linked && !same) mood = "is-apart";
+    else if (linked && hasNotes() && same) mood = "is-together";
+    else if (!linked) mood = "is-quiet";
+    ["place-grove", "place-dome"].forEach(function (id) {
+      var place = $(id);
+      place.classList.remove("is-apart", "is-together", "is-quiet", "is-meeting");
+      if (mood) place.classList.add(mood);
+    });
+    $("grove-state").textContent = placePhrase(groveNotes, domeNotes);
+    $("dome-state").textContent = placePhrase(domeNotes, groveNotes);
+    renderNotes($("log-home"), groveNotes);
+    renderNotes($("log-field"), domeNotes);
+    var beats = $("path-beats").children;
+    var index = beatIndex();
+    Array.prototype.forEach.call(beats, function (item, itemIndex) {
+      if (itemIndex === index) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    });
+    $("path-story").textContent = STORIES[index];
+    var quiet = !linked;
+    var waitingGrove = groveNotes.some(function (entry) { return entry.kind === "waiting"; });
+    var waitingDome = domeNotes.some(function (entry) { return entry.kind === "waiting"; });
+    var typed = typedNote();
+    $("send-preset").classList.toggle("is-next", linked && !hasNotes() && !converging);
+    $("send-note").classList.toggle("is-next", linked && typed !== "" && typed !== PRESET && !converging);
+    $("write-home").classList.toggle("is-next", quiet && !waitingGrove && !converging);
+    $("write-field").classList.toggle("is-next", quiet && !waitingDome && !converging);
+    $("path-toggle").classList.toggle("is-next", !converging && ((linked && hasNotes()) || (quiet && (waitingGrove || waitingDome))));
+    setPressed($("path-toggle"), quiet);
+    $("path-toggle").textContent = linked ? "Quiet the path" : "Open the path again";
     paintDiagram();
+  }
+
+  function share(body) {
+    if (converging || convergeLeft.length) finishConverge();
+    seenTogether = false;
+    var note = makeNote(body, { origin: "both" });
+    var copy = makeNote(body, { id: note.id, origin: "both" });
+    groveNotes.unshift(note);
+    domeNotes.unshift(copy);
+    trimNotes(groveNotes);
+    trimNotes(domeNotes);
+    paintPathway();
+    setStatus("Shown on both places. Sample mark " + note.mark + " · illustrative simulation, not a live delivery.");
+  }
+
+  function keepLocal(origin, body) {
+    if (linked) {
+      share(body);
+      return;
+    }
+    var bucket = origin === "grove" ? groveNotes : domeNotes;
+    bucket.unshift(makeNote(body, { hold: true, side: origin, kind: "waiting", origin: origin }));
+    trimNotes(groveNotes);
+    trimNotes(domeNotes);
+    paintPathway();
+    setStatus("Kept at the " + (origin === "grove" ? "grove" : "dome") + ". The other place does not have it yet. Illustrative simulation.");
+  }
+
+  function localBody(origin) {
+    var typed = typedNote();
+    if (typed && typed !== PRESET) return typed;
+    return origin === "grove" ? "A lantern left at the grove." : "A bell note at the dome.";
+  }
+
+  function sendCurrent() {
+    var body = typedNote();
+    if (!body) {
+      setStatus("Write a short note first.");
+      return;
+    }
+    if (linked) share(body);
+    else keepLocal("grove", body);
+  }
+
+  function applyOne(pending) {
+    var home = pending.origin === "grove" ? groveNotes : domeNotes;
+    var other = pending.origin === "grove" ? domeNotes : groveNotes;
+    var already = other.some(function (item) { return item.id === pending.id; });
+    home.forEach(function (item) {
+      if (item.id !== pending.id) return;
+      item.kind = "shared";
+      item.side = "synced";
+      item.hold = true;
+    });
+    if (!already) {
+      other.unshift({
+        id: pending.id,
+        body: pending.body,
+        mark: pending.mark,
+        hold: true,
+        side: "synced",
+        kind: "shared",
+        origin: pending.origin
+      });
+    }
+    trimNotes(groveNotes);
+    trimNotes(domeNotes);
+  }
+
+  function mirrorBoth() {
+    var byId = Object.create(null);
+    var ids = [];
+    function take(entry) {
+      if (byId[entry.id]) return;
+      byId[entry.id] = entry;
+      ids.push(entry.id);
+    }
+    groveNotes.forEach(take);
+    domeNotes.forEach(take);
+    ids.sort(function (a, b) { return b - a; });
+    function copy(entry) {
+      return {
+        id: entry.id,
+        body: entry.body,
+        mark: entry.mark,
+        hold: false,
+        side: "synced",
+        kind: "shared",
+        origin: "both"
+      };
+    }
+    groveNotes = ids.map(function (id) { return copy(byId[id]); });
+    domeNotes = ids.map(function (id) { return copy(byId[id]); });
+  }
+
+  function finishConverge() {
+    var left = convergeLeft;
+    convergeLeft = [];
+    var was = converging || left.length;
+    converging = false;
+    clearTimer("converge");
+    if (!was) return;
+    left.forEach(applyOne);
+    mirrorBoth();
+    seenTogether = true;
+    paintPathway();
+    setStatus("Both places match again. Illustrative simulation, not a live delivery.");
+  }
+
+  function tickConverge() {
+    if (!convergeLeft.length) {
+      finishConverge();
+      return;
+    }
+    applyOne(convergeLeft.shift());
+    if (!convergeLeft.length) finishConverge();
+    else paintPathway();
+  }
+
+  function quietPath() {
+    if (!linked) return;
+    if (converging || convergeLeft.length) finishConverge();
+    linked = false;
+    seenTogether = false;
+    paintPathway();
+    setStatus("The path is quiet. Notes you write now stay on their own side.");
+  }
+
+  function openPath() {
+    if (linked || converging) return;
+    linked = true;
+    var waiting = [];
+    groveNotes.forEach(function (entry) {
+      if (entry.hold && entry.side === "grove") waiting.push(entry);
+    });
+    domeNotes.forEach(function (entry) {
+      if (entry.hold && entry.side === "dome") waiting.push(entry);
+    });
+    if (!waiting.length) {
+      seenTogether = hasNotes();
+      paintPathway();
+      setStatus(hasNotes()
+        ? "The path is open. Both places already match. Illustrative simulation, not a live delivery."
+        : "The path is open again. Illustrative simulation, not a live delivery.");
+      return;
+    }
+    if (document.body.dataset.calm === "true" || document.hidden) {
+      convergeLeft = waiting.slice();
+      finishConverge();
+      return;
+    }
+    convergeLeft = waiting.slice();
+    converging = true;
+    paintPathway();
+    setStatus("Coming back together. Illustrative simulation, not a live delivery.");
+    every("converge", 450, tickConverge, function () { return sceneOpen("connect") && converging; });
+  }
+
+  function resetPath() {
+    convergeLeft = [];
+    converging = false;
+    clearTimer("converge");
+    linked = true;
+    seenTogether = false;
+    groveNotes = [];
+    domeNotes = [];
+    $("note-text").value = PRESET;
+    paintPathway();
+    setStatus("A fresh start. Grove and Dome are connected. Illustrative simulation.");
   }
 
   function paintTeam() {
@@ -369,84 +678,6 @@
     paintTeam();
   }
 
-  function paintLink() {
-    $("link-state").textContent = linked
-      ? "The path is open. A note written on one side appears on the other."
-      : "The path is quiet. New notes stay where they were written until the path opens.";
-    setPressed($("path-toggle"), !linked);
-    $("path-toggle").textContent = linked ? "Quiet the path" : "Open the path again";
-  }
-
-  var groveNotes = [];
-  var domeNotes = [];
-  var LOG_CAP = 4;
-
-  function trimNotes(bucket) {
-    var kept = [];
-    var spare = LOG_CAP;
-    bucket.forEach(function (entry) {
-      if (entry.hold) kept.push(entry);
-      else if (spare > 0) {
-        spare -= 1;
-        kept.push(entry);
-      }
-    });
-    bucket.length = 0;
-    kept.forEach(function (entry) { bucket.push(entry); });
-  }
-
-  function renderNotes(list, bucket) {
-    list.replaceChildren();
-    bucket.forEach(function (entry) {
-      var li = document.createElement("li");
-      li.textContent = entry.text;
-      list.appendChild(li);
-    });
-  }
-
-  function paintPlaces() {
-    renderNotes($("log-home"), groveNotes);
-    renderNotes($("log-field"), domeNotes);
-  }
-
-  function writeSide(origin) {
-    var body = origin === "home" ? "A grove note, written locally." : "A dome note, written locally.";
-    if (linked) {
-      groveNotes.unshift({ text: "Both places: " + body, hold: false });
-      domeNotes.unshift({ text: "Both places: " + body, hold: false });
-    } else if (origin === "home") {
-      groveNotes.unshift({ text: "Waiting at the grove: " + body, hold: true, side: "grove", body: body });
-    } else {
-      domeNotes.unshift({ text: "Waiting at the dome: " + body, hold: true, side: "dome", body: body });
-    }
-    trimNotes(groveNotes);
-    trimNotes(domeNotes);
-    paintPlaces();
-  }
-
-  function catchUp() {
-    var waitingGrove = groveNotes.filter(function (entry) { return entry.hold && entry.side === "grove"; });
-    var waitingDome = domeNotes.filter(function (entry) { return entry.hold && entry.side === "dome"; });
-    function settle(entry) {
-      if (!entry.hold || entry.side === "synced") return;
-      entry.text = "Now on both sides: " + entry.body;
-      entry.side = "synced";
-    }
-    groveNotes.forEach(settle);
-    domeNotes.forEach(settle);
-    waitingDome.forEach(function (entry) {
-      groveNotes.unshift({ text: "Caught up: " + entry.body, hold: true, side: "synced", body: entry.body });
-    });
-    waitingGrove.forEach(function (entry) {
-      domeNotes.unshift({ text: "Caught up: " + entry.body, hold: true, side: "synced", body: entry.body });
-    });
-    trimNotes(groveNotes);
-    trimNotes(domeNotes);
-    groveNotes.forEach(function (entry) { entry.hold = false; });
-    domeNotes.forEach(function (entry) { entry.hold = false; });
-    paintPlaces();
-  }
-
   function bind() {
     wireTabs(".tabs", ".tab", function (button) { showView(button.dataset.view, false); });
     wireTabs(".scene-tabs", ".scene-tab", function (button) { showScene(button.dataset.scene, false); });
@@ -478,15 +709,19 @@
       paintWatch();
     });
 
-    $("node-from").addEventListener("change", paintDiagram);
-    $("node-to").addEventListener("change", paintDiagram);
-    $("send-note").addEventListener("click", sendNote);
-    $("hub-toggle").addEventListener("click", function () {
-      hub = !hub;
-      setPressed($("hub-toggle"), hub);
-      $("hub-toggle").textContent = hub ? "Show the direct path" : "Show a central hub";
-      paintDiagram();
+    $("send-preset").addEventListener("click", function () {
+      $("note-text").value = PRESET;
+      sendCurrent();
     });
+    $("send-note").addEventListener("click", sendCurrent);
+    $("note-text").addEventListener("input", paintPathway);
+    $("path-toggle").addEventListener("click", function () {
+      if (linked) quietPath();
+      else openPath();
+    });
+    $("write-home").addEventListener("click", function () { keepLocal("grove", localBody("grove")); });
+    $("write-field").addEventListener("click", function () { keepLocal("dome", localBody("dome")); });
+    $("path-reset").addEventListener("click", resetPath);
 
     $("team-next").addEventListener("click", function () {
       teamPlaying = false;
@@ -503,15 +738,6 @@
       }
       every("team", 2800, advanceTeam, function () { return sceneOpen("team") && teamPlaying; });
     });
-
-    $("path-toggle").addEventListener("click", function () {
-      var opening = !linked;
-      linked = opening;
-      paintLink();
-      if (opening) catchUp();
-    });
-    $("write-home").addEventListener("click", function () { writeSide("home"); });
-    $("write-field").addEventListener("click", function () { writeSide("field"); });
 
     $("poll-run").addEventListener("click", function () {
       if (timers.poll) {
@@ -543,6 +769,7 @@
       var on = document.body.dataset.calm !== "true";
       document.body.dataset.calm = on ? "true" : "false";
       setPressed($("calm-motion"), on);
+      if (on && (converging || convergeLeft.length)) finishConverge();
       try { localStorage.setItem("living-mesh-calm", on ? "1" : "0"); } catch (err) { /* storage is optional */ }
     });
 
@@ -568,9 +795,8 @@
   restore();
   bind();
   paintWatch();
-  paintDiagram();
   paintTeam();
-  paintLink();
+  paintPathway();
   showView("watch", false);
   showScene("connect", false);
   mountPictures();
