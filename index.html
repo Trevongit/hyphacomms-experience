@@ -71,44 +71,53 @@
         <img class="land-drawn" alt="" width="1400" height="788" src="art/quiet-valley.svg">
       </div>
       <div class="card explore-card">
-        <div class="scene-tabs" role="tablist" aria-label="Five discoveries">
-          <button type="button" class="scene-tab" id="scene-tab-connect" role="tab" aria-selected="true" aria-controls="scene-connect" data-scene="connect">Connect</button>
+        <div class="scene-tabs" role="tablist" aria-label="Discoveries">
+          <button type="button" class="scene-tab" id="scene-tab-connect" role="tab" aria-selected="true" aria-controls="scene-connect" data-scene="connect">Pathway</button>
           <button type="button" class="scene-tab" id="scene-tab-team" role="tab" aria-selected="false" aria-controls="scene-team" data-scene="team" tabindex="-1">Team</button>
-          <button type="button" class="scene-tab" id="scene-tab-recover" role="tab" aria-selected="false" aria-controls="scene-recover" data-scene="recover" tabindex="-1">Recover</button>
           <button type="button" class="scene-tab" id="scene-tab-wake" role="tab" aria-selected="false" aria-controls="scene-wake" data-scene="wake" tabindex="-1">Wake</button>
           <button type="button" class="scene-tab" id="scene-tab-paths" role="tab" aria-selected="false" aria-controls="scene-paths" data-scene="paths" tabindex="-1">Pathways</button>
         </div>
 
         <div id="scene-connect" class="scene" role="tabpanel" aria-labelledby="scene-tab-connect">
-          <p class="chip">Illustration</p>
-          <h2>Connect independent nodes</h2>
-          <p>Choose two places and send a sample note. Each place keeps its own copy. There is no central hub in the direct view.</p>
-          <div id="link-diagram" class="diagram" role="img" aria-label="Two places and the path between them"></div>
-          <div class="row">
-            <label>From
-              <select id="node-from">
-                <option>Grove</option>
-                <option>Dome</option>
-                <option>Ridge</option>
-              </select>
-            </label>
-            <label>To
-              <select id="node-to">
-                <option>Dome</option>
-                <option>Grove</option>
-                <option>Ridge</option>
-              </select>
-            </label>
+          <p class="chip">Illustrative simulation</p>
+          <h2>Grove and Dome</h2>
+          <p id="path-story" class="path-story">Grove and Dome are two independent places, joined by a private mesh.</p>
+          <ol class="beats" id="path-beats" aria-label="Where you are in the discovery">
+            <li aria-current="step">Connected</li>
+            <li>Note shared</li>
+            <li>Path quiet</li>
+            <li>Written apart</li>
+            <li>Together again</li>
+          </ol>
+          <div id="link-diagram" class="diagram" role="img" aria-label="Grove and Dome joined by a private mesh path"></div>
+          <div class="pair places">
+            <article class="place" id="place-grove">
+              <h3>Grove</h3>
+              <p class="place-state" id="grove-state">Ready for a note</p>
+              <ul id="log-home" class="log"></ul>
+            </article>
+            <article class="place" id="place-dome">
+              <h3>Dome</h3>
+              <p class="place-state" id="dome-state">Ready for a note</p>
+              <ul id="log-field" class="log"></ul>
+            </article>
           </div>
-          <label class="block">Sample note
-            <input id="note-text" type="text" maxlength="160" value="The morning note is ready.">
+          <label class="block">A short note
+            <input id="note-text" type="text" maxlength="160" value="The morning note is ready." autocomplete="off" aria-describedby="path-hint">
           </label>
           <div class="row">
-            <button type="button" id="send-note">Send the sample note</button>
-            <button type="button" id="hub-toggle" aria-pressed="false">Show a central hub</button>
+            <button type="button" id="send-preset" class="ghost">Send the morning note</button>
+            <button type="button" id="send-note" class="ghost">Send this note</button>
+            <button type="button" id="path-toggle" class="ghost" aria-pressed="false">Quiet the path</button>
           </div>
-          <p id="note-status" class="status" role="status"></p>
-          <ul id="note-log" class="log"></ul>
+          <div class="row">
+            <button type="button" id="write-home" class="ghost">Write at the grove</button>
+            <button type="button" id="write-field" class="ghost">Write at the dome</button>
+            <button type="button" id="path-reset" class="ghost">Reset</button>
+          </div>
+          <p id="note-status" class="status" role="status">Send a note, or quiet the path and keep writing on each side.</p>
+          <p id="path-hint" class="fine">Every sample mark is an illustrative simulation. This page does not make a live delivery.</p>
+          <p class="gentle-line"><a class="gentle" href="https://trevongit.github.io/hyphacomms-showcase/">Open the dated public record</a></p>
         </div>
 
         <div id="scene-team" class="scene" role="tabpanel" aria-labelledby="scene-tab-team" hidden>
@@ -120,27 +129,6 @@
           <div class="row">
             <button type="button" id="team-play">Play the steps</button>
             <button type="button" id="team-next">Next step</button>
-          </div>
-        </div>
-
-        <div id="scene-recover" class="scene" role="tabpanel" aria-labelledby="scene-tab-recover" hidden>
-          <p class="chip">Illustration</p>
-          <h2>Disconnect and recover</h2>
-          <p id="link-state">The path is open. A note written on one side appears on the other.</p>
-          <div class="row">
-            <button type="button" id="path-toggle" aria-pressed="false">Quiet the path</button>
-            <button type="button" id="write-home">Write at the grove</button>
-            <button type="button" id="write-field">Write at the dome</button>
-          </div>
-          <div class="pair">
-            <article>
-              <h3>Grove</h3>
-              <ul id="log-home" class="log"></ul>
-            </article>
-            <article>
-              <h3>Dome</h3>
-              <ul id="log-field" class="log"></ul>
-            </article>
           </div>
         </div>
 
@@ -213,7 +201,7 @@
   <noscript>
     <div class="card noscript-card">
       <h2>The story without motion</h2>
-      <p>Watch is a one-minute captioned introduction. Explore has five illustrations: connect two places, assemble a small team, recover after a quiet path, wake only for a meaningful event, and see which wider pathways are only a roadmap.</p>
+      <p>Watch is a one-minute captioned introduction. Explore opens with one pathway you can play: connect two places, send a sample note, quiet the path, write on each side, and see them match again. The other illustrations are a small team, a meaningful event, and pathways that are only a roadmap.</p>
       <p><a href="https://trevongit.github.io/hyphacomms-showcase/">Open the public showcase</a></p>
     </div>
   </noscript>
