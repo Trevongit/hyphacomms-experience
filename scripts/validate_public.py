@@ -1,13 +1,31 @@
 #!/usr/bin/env python3
-"""Validate public repository files for privacy, evidence provenance, and simulation honesty."""
+"""Validate public repository files for privacy, evidence provenance, and simulation honesty.
+
+Guarantees and scope:
+- Scans every public repository-relative path (including binary files) against
+  generic structural privacy patterns and optional HYPHA_PUBLIC_DENYLIST entries.
+- Scans all UTF-8 text files for the same patterns and denylist entries.
+- Inspects metadata and extractable text inside supported binary formats
+  (PNG, JPEG, WebP, GIF, PDF); fails closed on unsupported binary formats.
+- Enforces seed/README.md provenance and evidence/evidence_manifest.json schema,
+  required disclosures, and simulation-vs-measured consistency.
+
+Limitations:
+- Exact private-name matching requires HYPHA_PUBLIC_DENYLIST to be set to an
+  uncommitted local denylist file (failing closed if set but missing).
+- Factual sourcing of free-form public prose outside evidence/evidence_manifest.json
+  is not mechanically verified by this script and requires human review.
+"""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
+import zlib
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -15,21 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 VALID_STATUSES = {"live", "gated", "dated_baseline", "simulation", "projected"}
 EXPECTED_SEED_SHA256 = "e91b03f6d8dae077a4f5f7dfe2addb371199a7e60ae5db3f929ae102feb86480"
 
-BINARY_EXTENSIONS = {
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".gif",
-    ".webp",
-    ".ico",
-    ".wav",
-    ".mp3",
-    ".ogg",
-    ".woff",
-    ".woff2",
-    ".ttf",
-    ".pdf",
-}
+INSPECTABLE_BINARY_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"}
 
 # Generic structural patterns only (no private identifiers or encodings).
 GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -41,6 +45,13 @@ GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(r"(?:^|[\s\"'(])(?:/home/|/Users/|~/)[A-Za-z0-9_.-]+"),
     ),
 ]
+
+PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{4,}")
+CONTRADICTORY_SIM_RE = re.compile(
+    r"\b(?:simulated|simulation|illustrative)\b.{0,80}\b(?:measured|actual telemetry|real telemetry)\b"
+    r"|\b(?:measured|actual telemetry|real telemetry)\b.{0,80}\b(?:simulated|simulation|illustrative)\b",
+    re.IGNORECASE,
+)
 
 
 def load_extra_denylist(errors: list[str]) -> tuple[list[str], Path | None]:
@@ -87,26 +98,192 @@ def iter_public_files(root: Path, denylist_path: Path | None) -> list[Path]:
     return files
 
 
-def check_text_file(path: Path, extra_deny: list[str], errors: list[str]) -> None:
-    """Check a text file for generic forbidden patterns and optional denylist entries."""
-    rel = path.relative_to(REPO_ROOT)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
-        errors.append(f"{rel}: non-UTF-8 text file")
-        return
-
+def scan_text_lines(
+    location: str,
+    text: str,
+    extra_deny: list[str],
+    errors: list[str],
+    *,
+    check_contradictions: bool = False,
+) -> None:
+    """Scan text content against generic patterns, denylist entries, and simulation honesty."""
     for label, pattern in GENERIC_FORBIDDEN_PATTERNS:
         for match in pattern.finditer(text):
             line_no = text.count("\n", 0, match.start()) + 1
-            errors.append(f"{rel}:{line_no}: forbidden {label} ({match.group(0).strip()!r})")
+            errors.append(f"{location}:{line_no}: forbidden {label} ({match.group(0).strip()!r})")
 
-    if extra_deny:
+    if extra_deny or check_contradictions:
         for line_no, line in enumerate(text.splitlines(), start=1):
             lowered = line.lower()
             for extra in extra_deny:
                 if extra in lowered:
-                    errors.append(f"{rel}:{line_no}: forbidden denylist match ({extra!r})")
+                    errors.append(f"{location}:{line_no}: forbidden denylist match ({extra!r})")
+            if check_contradictions and CONTRADICTORY_SIM_RE.search(line):
+                if "not measured" not in lowered and "rather than measured" not in lowered:
+                    errors.append(
+                        f"{location}:{line_no}: contradictory simulation/measured wording"
+                    )
+
+
+def check_repo_path(rel: Path, extra_deny: list[str], errors: list[str]) -> None:
+    """Scan a repository-relative path string for forbidden patterns and denylist entries."""
+    rel_posix = rel.as_posix()
+    for label, pattern in GENERIC_FORBIDDEN_PATTERNS:
+        match = pattern.search(rel_posix)
+        if match:
+            errors.append(f"{rel_posix}: forbidden {label} in path ({match.group(0).strip()!r})")
+    lowered = rel_posix.lower()
+    for extra in extra_deny:
+        if extra in lowered:
+            errors.append(f"{rel_posix}: forbidden denylist match in path ({extra!r})")
+
+
+def _extract_ascii_runs(blob: bytes) -> list[str]:
+    return [m.decode("ascii", errors="ignore") for m in PRINTABLE_STR_RE.findall(blob)]
+
+
+def _extract_png_metadata(data: bytes) -> list[str]:
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("invalid PNG header")
+    chunks: list[str] = []
+    pos = 8
+    while pos + 12 <= len(data):
+        length = struct.unpack(">I", data[pos : pos + 4])[0]
+        ctype = data[pos + 4 : pos + 8]
+        cdata = data[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if ctype == b"tEXt":
+            chunks.append(cdata.replace(b"\x00", b": ").decode("latin-1", errors="replace"))
+        elif ctype == b"zTXt":
+            nul = cdata.find(b"\x00")
+            if nul != -1 and nul + 2 <= len(cdata):
+                key = cdata[:nul].decode("latin-1", errors="replace")
+                val = zlib.decompress(cdata[nul + 2 :]).decode("latin-1", errors="replace")
+                chunks.append(f"{key}: {val}")
+        elif ctype == b"iTXt":
+            nul = cdata.find(b"\x00")
+            if nul != -1 and nul + 3 <= len(cdata):
+                key = cdata[:nul].decode("utf-8", errors="replace")
+                comp_flag = cdata[nul + 1]
+                rest = cdata[nul + 3 :]
+                parts = rest.split(b"\x00", 2)
+                raw_text = parts[2] if len(parts) == 3 else rest
+                if comp_flag == 1:
+                    raw_text = zlib.decompress(raw_text)
+                chunks.append(f"{key}: {raw_text.decode('utf-8', errors='replace')}")
+        elif ctype == b"eXIf":
+            chunks.extend(_extract_ascii_runs(cdata))
+        if ctype == b"IEND":
+            break
+    return chunks
+
+
+def _extract_jpeg_metadata(data: bytes) -> list[str]:
+    if not data.startswith(b"\xff\xd8"):
+        raise ValueError("invalid JPEG header")
+    chunks: list[str] = []
+    pos = 2
+    while pos + 4 <= len(data):
+        if data[pos] != 0xFF:
+            break
+        marker = data[pos + 1]
+        pos += 2
+        if marker in (0xD8, 0xD9) or (0xD0 <= marker <= 0xD7):
+            continue
+        if marker == 0xDA:  # SOS: image scan data starts
+            break
+        if pos + 2 > len(data):
+            break
+        seg_len = struct.unpack(">H", data[pos : pos + 2])[0]
+        if seg_len < 2 or pos + seg_len > len(data):
+            break
+        seg_data = data[pos + 2 : pos + seg_len]
+        pos += seg_len
+        if marker == 0xFE or (0xE1 <= marker <= 0xEF):
+            chunks.extend(_extract_ascii_runs(seg_data))
+    return chunks
+
+
+def _extract_webp_metadata(data: bytes) -> list[str]:
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        raise ValueError("invalid WebP header")
+    chunks: list[str] = []
+    pos = 12
+    while pos + 8 <= len(data):
+        fourcc = data[pos : pos + 4]
+        size = struct.unpack("<I", data[pos + 4 : pos + 8])[0]
+        cdata = data[pos + 8 : pos + 8 + size]
+        pos += 8 + size + (size % 2)
+        if fourcc in (b"EXIF", b"XMP ", b"ICCP"):
+            chunks.extend(_extract_ascii_runs(cdata))
+    return chunks
+
+
+def _extract_gif_metadata(data: bytes) -> list[str]:
+    if not (data.startswith(b"GIF87a") or data.startswith(b"GIF89a")):
+        raise ValueError("invalid GIF header")
+    chunks: list[str] = []
+    for match in re.finditer(rb"\x21[\xfe\xff]", data):
+        idx = match.start() + 2
+        if data[match.start() + 1] == 0xFF and idx < len(data):
+            block_size = data[idx]
+            idx += 1 + block_size
+        collected = bytearray()
+        while idx < len(data):
+            sub_len = data[idx]
+            idx += 1
+            if sub_len == 0:
+                break
+            collected.extend(data[idx : idx + sub_len])
+            idx += sub_len
+        if collected:
+            chunks.extend(_extract_ascii_runs(bytes(collected)))
+    return chunks
+
+
+def _extract_pdf_metadata(data: bytes) -> list[str]:
+    if not data.startswith(b"%PDF-"):
+        raise ValueError("invalid PDF header")
+    chunks = _extract_ascii_runs(data)
+    for match in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.DOTALL):
+        raw_stream = match.group(1)
+        try:
+            decompressed = zlib.decompress(raw_stream)
+            chunks.extend(_extract_ascii_runs(decompressed))
+        except zlib.error:
+            pass
+    return chunks
+
+
+def inspect_binary_file(path: Path, extra_deny: list[str], errors: list[str]) -> None:
+    """Inspect supported binary metadata/text; fail closed on unsupported binary formats."""
+    rel = path.relative_to(REPO_ROOT)
+    ext = path.suffix.lower()
+    if ext not in INSPECTABLE_BINARY_EXTENSIONS:
+        errors.append(f"{rel}: unsupported binary format for metadata inspection ({ext or 'no extension'})")
+        return
+
+    data = path.read_bytes()
+    try:
+        if ext == ".png":
+            extracted = _extract_png_metadata(data)
+        elif ext in {".jpg", ".jpeg"}:
+            extracted = _extract_jpeg_metadata(data)
+        elif ext == ".webp":
+            extracted = _extract_webp_metadata(data)
+        elif ext == ".gif":
+            extracted = _extract_gif_metadata(data)
+        elif ext == ".pdf":
+            extracted = _extract_pdf_metadata(data)
+        else:
+            errors.append(f"{rel}: unsupported binary format ({ext})")
+            return
+    except (ValueError, zlib.error, struct.error) as exc:
+        errors.append(f"{rel}: failed to inspect {ext} metadata ({exc})")
+        return
+
+    if extracted:
+        scan_text_lines(f"{rel} [metadata]", "\n".join(extracted), extra_deny, errors)
 
 
 def check_seed_readme(errors: list[str]) -> None:
@@ -162,17 +339,28 @@ def check_evidence_manifest(errors: list[str]) -> None:
             )
 
         claim_text = str(claim.get("claim", ""))
-        if "6/10 heard" in claim_text.lower():
+        lowered = claim_text.lower()
+        if "6/10 heard" in lowered:
             errors.append(
                 f"evidence/evidence_manifest.json: claim '{cid}' uses inaccurate '6/10 heard' phrasing"
             )
 
-        if status == "simulation":
-            lowered = claim_text.lower()
-            if "measured" in lowered and "not measured" not in lowered:
+        if CONTRADICTORY_SIM_RE.search(claim_text):
+            if "not measured" not in lowered and "rather than measured" not in lowered:
                 errors.append(
-                    f"evidence/evidence_manifest.json: simulation claim '{cid}' labels output as measured"
+                    f"evidence/evidence_manifest.json: claim '{cid}' has contradictory simulation/measured wording"
                 )
+
+        if status == "simulation" and "measured" in lowered and "not measured" not in lowered:
+            errors.append(
+                f"evidence/evidence_manifest.json: simulation claim '{cid}' labels output as measured"
+            )
+        if status in {"live", "dated_baseline"} and any(
+            word in lowered for word in ("simulated", "simulation", "illustrative")
+        ):
+            errors.append(
+                f"evidence/evidence_manifest.json: {status} claim '{cid}' uses simulation wording"
+            )
 
 
 def main() -> int:
@@ -182,12 +370,24 @@ def main() -> int:
 
     for path in iter_public_files(REPO_ROOT, denylist_path):
         rel = path.relative_to(REPO_ROOT)
-        if path.suffix.lower() == ".zip":
+        check_repo_path(rel, extra_deny, errors)
+
+        ext = path.suffix.lower()
+        if ext == ".zip":
             errors.append(f"{rel}: ZIP archives must not be committed to the public repo")
             continue
-        if path.suffix.lower() in BINARY_EXTENSIONS:
+        if ext in INSPECTABLE_BINARY_EXTENSIONS:
+            inspect_binary_file(path, extra_deny, errors)
             continue
-        check_text_file(path, extra_deny, errors)
+
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            inspect_binary_file(path, extra_deny, errors)
+            continue
+
+        check_contradictions = ext in {".md", ".html", ".js", ".json"} and path.name != "validate_public.py"
+        scan_text_lines(str(rel), text, extra_deny, errors, check_contradictions=check_contradictions)
 
     check_seed_readme(errors)
     check_evidence_manifest(errors)
