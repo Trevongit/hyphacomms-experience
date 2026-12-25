@@ -520,3 +520,16 @@ body:not([data-calm="true"]) .mesh-stage[data-demo="bridge"] .bridge-dot {
     margin: 0.2rem 0 0.8rem;
   }
 }
+
+.tour-voice-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.tour-hud {
+  bottom: max(0.7rem, env(safe-area-inset-bottom));
+}
+@media (max-width: 700px) {
+  .tour-hud { bottom: max(0.4rem, env(safe-area-inset-bottom)); }
+}
