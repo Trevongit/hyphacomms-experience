@@ -49,11 +49,13 @@ GENERIC_FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 PRINTABLE_STR_RE = re.compile(rb"[\x20-\x7e]{4,}")
 UTF16LE_RUN_RE = re.compile(rb"(?:[\x20-\x7e]\x00){4,}")
 UTF16BE_RUN_RE = re.compile(rb"(?:\x00[\x20-\x7e]){4,}")
-CONTRADICTORY_SIM_RE = re.compile(
-    r"\b(?:simulated|simulation|illustrative)\b.{0,80}\b(?:measured|actual telemetry|real telemetry)\b"
-    r"|\b(?:measured|actual telemetry|real telemetry)\b.{0,80}\b(?:simulated|simulation|illustrative)\b",
+CLAUSE_SPLIT_RE = re.compile(r"[.;!?]+|,\s+(?=(?:while|whereas|but|however)\b)", re.IGNORECASE)
+MEASURED_WORD_RE = re.compile(r"\bmeasured\b", re.IGNORECASE)
+NEGATED_MEASURED_PREFIX_RE = re.compile(
+    r"(?:\b(?:not|never|no|without|neither|nor)\b|\brather\s+than\b|\binstead\s+of\b)(?:\s+[a-z0-9_-]+){0,3}\s*$",
     re.IGNORECASE,
 )
+SIM_WORD_RE = re.compile(r"\b(?:simulated|simulation|illustrative)\b", re.IGNORECASE)
 
 
 def load_extra_denylist(errors: list[str]) -> tuple[list[str], Path | None]:
@@ -100,6 +102,31 @@ def iter_public_files(root: Path, denylist_path: Path | None) -> list[Path]:
     return files
 
 
+def has_unnegated_measured(text: str) -> bool:
+    """Return True if any clause contains an unnegated 'measured' assertion."""
+    for clause in CLAUSE_SPLIT_RE.split(text):
+        for match in MEASURED_WORD_RE.finditer(clause):
+            prefix = clause[: match.start()]
+            if not NEGATED_MEASURED_PREFIX_RE.search(prefix):
+                return True
+    return False
+
+
+def has_contradictory_sim_measured(text: str) -> bool:
+    """Return True if any clause pairs simulation wording with an unnegated measured/telemetry assertion."""
+    for clause in CLAUSE_SPLIT_RE.split(text):
+        if not SIM_WORD_RE.search(clause):
+            continue
+        if has_unnegated_measured(clause) or re.search(
+            r"\b(?:actual|real)\s+telemetry\b", clause, re.IGNORECASE
+        ):
+            if not re.search(
+                r"\bnot\s+(?:actual|real)\s+telemetry\b", clause, re.IGNORECASE
+            ):
+                return True
+    return False
+
+
 def scan_text_lines(
     location: str,
     text: str,
@@ -120,11 +147,10 @@ def scan_text_lines(
             for extra in extra_deny:
                 if extra in lowered:
                     errors.append(f"{location}:{line_no}: forbidden denylist match ({extra!r})")
-            if check_contradictions and CONTRADICTORY_SIM_RE.search(line):
-                if "not measured" not in lowered and "rather than measured" not in lowered:
-                    errors.append(
-                        f"{location}:{line_no}: contradictory simulation/measured wording"
-                    )
+            if check_contradictions and has_contradictory_sim_measured(line):
+                errors.append(
+                    f"{location}:{line_no}: contradictory simulation/measured wording"
+                )
 
 
 def check_repo_path(rel: Path, extra_deny: list[str], errors: list[str]) -> None:
@@ -368,11 +394,10 @@ def check_evidence_manifest(errors: list[str]) -> None:
                 f"evidence/evidence_manifest.json: claim '{cid}' uses inaccurate '6/10 heard' phrasing"
             )
 
-        if CONTRADICTORY_SIM_RE.search(claim_text):
-            if "not measured" not in lowered and "rather than measured" not in lowered:
-                errors.append(
-                    f"evidence/evidence_manifest.json: claim '{cid}' has contradictory simulation/measured wording"
-                )
+        if has_contradictory_sim_measured(claim_text):
+            errors.append(
+                f"evidence/evidence_manifest.json: claim '{cid}' has contradictory simulation/measured wording"
+            )
 
         is_simulated = claim.get("is_simulated")
         if is_simulated is not None and not isinstance(is_simulated, bool):
@@ -384,7 +409,7 @@ def check_evidence_manifest(errors: list[str]) -> None:
                 errors.append(
                     f"evidence/evidence_manifest.json: claim '{cid}' has is_simulated=true with status {status!r}"
                 )
-            if "measured" in lowered and "not measured" not in lowered and "rather than measured" not in lowered:
+            if has_unnegated_measured(claim_text):
                 errors.append(
                     f"evidence/evidence_manifest.json: claim '{cid}' with is_simulated=true claims a measured outcome"
                 )
@@ -393,7 +418,7 @@ def check_evidence_manifest(errors: list[str]) -> None:
                 f"evidence/evidence_manifest.json: claim '{cid}' has is_simulated=false with status 'simulation'"
             )
 
-        if status == "simulation" and "measured" in lowered and "not measured" not in lowered:
+        if status == "simulation" and has_unnegated_measured(claim_text):
             errors.append(
                 f"evidence/evidence_manifest.json: simulation claim '{cid}' labels output as measured"
             )
